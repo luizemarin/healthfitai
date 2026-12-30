@@ -24,8 +24,7 @@ import type { AlunosRepository } from '../alunos/alunos.repository';
  *     GET   /alunos/:alunoId/anamnese/modelo → modelo escolhido pelo sexo do aluno
  *   BE-QST-06 · Avaliação físico-postural → modelo padrão (aparece em GET /modelos)
  *
- * O repositório entra por parâmetro (montado em routes.ts): hoje em memória;
- * com o Prisma basta trocar a implementação lá.
+ * O repositório entra por parâmetro (montado em routes.ts).
  */
 export function createQuestionariosRouter(
   repository: QuestionariosRepository,

@@ -20,8 +20,7 @@ import type { ExerciciosRepository } from '../exercicios/exercicios.repository';
  *     POST   /treinos/:treinoId/execucoes → "Finalizar treino": registra tudo de uma vez
  *     GET    /execucoes-treino/:id        → detalhar um treino feito
  *
- * Os repositórios entram por parâmetro (montados em routes.ts): hoje em memória;
- * com o Prisma basta trocar a implementação lá.
+ * Os repositórios entram por parâmetro (montados em routes.ts).
  */
 export function createTreinosRouter(
   repository: TreinosRepository,

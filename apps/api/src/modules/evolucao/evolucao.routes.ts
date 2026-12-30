@@ -11,8 +11,7 @@ import type { AlunosRepository } from '../alunos/alunos.repository';
  *   BE-EVO-01 · Séries temporais: peso, medidas e perguntas flagadas (só leitura)
  *     GET /alunos/:alunoId/evolucao          → todas as séries (período opcional)
  *
- * O repositório entra por parâmetro (montado em routes.ts): hoje em memória;
- * com o Prisma basta trocar a implementação lá.
+ * O repositório entra por parâmetro (montado em routes.ts).
  */
 export function createEvolucaoRouter(
   repository: EvolucaoRepository,

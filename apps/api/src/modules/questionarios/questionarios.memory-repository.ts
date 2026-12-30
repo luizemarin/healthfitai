@@ -33,7 +33,6 @@ function novaVersao(
   criadoEm: Date,
 ): VersaoModelo {
   return {
-    id: randomUUID(),
     modeloId,
     numero,
     perguntas: perguntas.map((pergunta) => ({ id: randomUUID(), ...pergunta })),

@@ -13,8 +13,7 @@ import type { ExerciciosRepository } from '../exercicios/exercicios.repository';
  *     GET /dashboard/alunos            → visão consolidada: frequência de cada aluno
  *     GET /alunos/:alunoId/dashboard   → detalhe: frequência por semana e progressão de carga
  *
- * O repositório entra por parâmetro (montado em routes.ts): hoje em memória;
- * com o Prisma basta trocar a implementação lá.
+ * O repositório entra por parâmetro (montado em routes.ts).
  */
 export function createDashboardRouter(
   repository: DashboardRepository,

@@ -2,8 +2,8 @@ import type { PAPEIS, Unidade } from './medidas.schemas';
 
 /**
  * Contrato de acesso a dados de peso (DB-016) e medidas (DB-017). O service só
- * conhece esta interface; hoje a implementação é em memória e, com o Prisma,
- * entra a implementação com banco sem mexer no service.
+ * conhece esta interface; a implementação no PostgreSQL fica em
+ * medidas.prisma-repository.ts.
  *
  * Tipos de medida: toda operação recebe o profissionalId (tipo de outro
  * profissional = "não encontrado"). Registros: o service confere antes que o

@@ -6,8 +6,12 @@ import { Stack } from 'expo-router';
 import { hideAsync, preventAutoHideAsync } from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 
+import { setRefreshSession } from '../api/client';
+import { refreshSession } from '../auth/auth';
 import { ErrorScreen } from '../components/error-screen';
 import { config } from '../config';
+import { usePedirConsentimento } from '../consentimento/use-pedir-consentimento';
+import { useNotificacoes } from '../notificacoes/use-notificacoes';
 import { sessionStore } from '../session/session-store';
 import { useSession } from '../session/use-session';
 import { fontAssets } from '../theme/fonts';
@@ -16,6 +20,9 @@ import { colors, fonts } from '../theme/tokens';
 
 import type { ErrorBoundaryProps } from 'expo-router';
 import type { ReactElement } from 'react';
+
+// Ao receber 401, o client troca o refresh token por um par novo (MB-AUT-02).
+setRefreshSession(refreshSession);
 
 // Mantém a splash até fontes e sessão carregarem (evita piscar a tela de login à toa).
 preventAutoHideAsync().catch(() => {
@@ -54,7 +61,7 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps): ReactElemen
 
 /**
  * Moldura de navegação do app (expo-router: cada arquivo em src/app é uma tela).
- * Guard de login: com sessão só abre as telas do aluno; sem sessão, só o login.
+ * Guard de login: com sessão só abre as telas do aluno; sem sessão, só o login e o convite.
  */
 export default function RootLayout(): ReactElement | null {
   const [fontsLoaded, fontError] = useFonts(fontAssets);
@@ -77,6 +84,11 @@ export default function RootLayout(): ReactElement | null {
       hideSplash();
     }
   }, [ready]);
+
+  // Só com sessão de verdade (o skipLogin não tem token) e com as telas já montadas.
+  const logado = ready && fontError === null && session !== null;
+  usePedirConsentimento(logado);
+  useNotificacoes(logado);
 
   if (!ready) {
     return null;
@@ -113,6 +125,10 @@ export default function RootLayout(): ReactElement | null {
         <Stack.Protected guard={signedIn}>
           <Stack.Screen name="index" options={{ title: 'HealthFitAI' }} />
           <Stack.Screen
+            name="consentimento"
+            options={{ title: 'Seus dados', headerBackButtonDisplayMode: 'minimal' }}
+          />
+          <Stack.Screen
             name="anamnese"
             // Só a seta de voltar: o iOS mostraria o título da tela anterior ao lado; o Android não.
             options={{ title: 'Anamnese', headerBackButtonDisplayMode: 'minimal' }}
@@ -122,7 +138,8 @@ export default function RootLayout(): ReactElement | null {
             options={{ title: 'Feedbacks', headerBackButtonDisplayMode: 'minimal' }}
           />
           <Stack.Screen
-            // Também abre pelo link do e-mail: healthfitai://feedbacks/<id> (MB-FBK-02).
+            // Também abre pelo link do e-mail, healthfitai://feedbacks/<id> (MB-FBK-02), e pelo toque
+            // na notificação (MB-NOT-01).
             name="feedbacks/[id]"
             options={{ title: 'Feedback', headerBackButtonDisplayMode: 'minimal' }}
           />
@@ -162,6 +179,11 @@ export default function RootLayout(): ReactElement | null {
         </Stack.Protected>
         <Stack.Protected guard={!signedIn}>
           <Stack.Screen name="login" options={{ headerShown: false }} />
+        </Stack.Protected>
+        {/* Abre pelo link healthfitai://convite?token=… (MB-AUT-01). Só depende da sessão, e não do
+            skipLogin, para o link também abrir em dev com o atalho ligado. */}
+        <Stack.Protected guard={session === null}>
+          <Stack.Screen name="convite" options={{ headerShown: false }} />
         </Stack.Protected>
         <Stack.Screen name="+not-found" options={{ title: 'Ops!' }} />
       </Stack>

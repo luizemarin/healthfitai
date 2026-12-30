@@ -1,33 +1,45 @@
 import { Router } from 'express';
 
-import { InMemoryAlunosRepository } from './modules/alunos/alunos.memory-repository';
+import { PrismaAlunosRepository } from './modules/alunos/alunos.prisma-repository';
 import { createAlunosRouter } from './modules/alunos/alunos.routes';
-import { InMemoryConvitesRepository } from './modules/convites/convites.memory-repository';
+import { PrismaAuthRepository } from './modules/auth/auth.prisma-repository';
+import { createAuthRouter } from './modules/auth/auth.routes';
+import { AccessTokens } from './modules/auth/auth.tokens';
+import { PrismaConvitesRepository } from './modules/convites/convites.prisma-repository';
 import { createConvitesRouter } from './modules/convites/convites.routes';
-import { InMemoryDashboardRepository } from './modules/dashboard/dashboard.memory-repository';
+import { PrismaDashboardRepository } from './modules/dashboard/dashboard.prisma-repository';
 import { createDashboardRouter } from './modules/dashboard/dashboard.routes';
-import { InMemoryEvolucaoRepository } from './modules/evolucao/evolucao.memory-repository';
+import { PrismaEvolucaoRepository } from './modules/evolucao/evolucao.prisma-repository';
 import { createEvolucaoRouter } from './modules/evolucao/evolucao.routes';
-import { InMemoryExerciciosRepository } from './modules/exercicios/exercicios.memory-repository';
+import { PrismaExerciciosRepository } from './modules/exercicios/exercicios.prisma-repository';
 import { createExerciciosRouter } from './modules/exercicios/exercicios.routes';
-import { InMemoryFeedbacksRepository } from './modules/feedbacks/feedbacks.memory-repository';
+import { PrismaFeedbacksRepository } from './modules/feedbacks/feedbacks.prisma-repository';
 import { createFeedbacksRouter } from './modules/feedbacks/feedbacks.routes';
 import { FeedbacksService } from './modules/feedbacks/feedbacks.service';
-import { InMemoryFotosRepository } from './modules/fotos/fotos.memory-repository';
+import { PrismaFotosRepository } from './modules/fotos/fotos.prisma-repository';
 import { createFotosRouter } from './modules/fotos/fotos.routes';
-import { InMemoryMedidasRepository } from './modules/medidas/medidas.memory-repository';
+import { PrismaMedidasRepository } from './modules/medidas/medidas.prisma-repository';
 import { createMedidasRouter } from './modules/medidas/medidas.routes';
-import { InMemoryNutricaoRepository } from './modules/nutricao/nutricao.memory-repository';
+import { PrismaNotificacoesRepository } from './modules/notificacoes/notificacoes.prisma-repository';
+import { createNotificacoesRouter } from './modules/notificacoes/notificacoes.routes';
+import { NotificacoesService } from './modules/notificacoes/notificacoes.service';
+import { CATALOGO } from './modules/notificacoes/notificacoes.templates';
+import { PrismaNutricaoRepository } from './modules/nutricao/nutricao.prisma-repository';
 import { createNutricaoRouter } from './modules/nutricao/nutricao.routes';
-import { InMemoryQuestionariosRepository } from './modules/questionarios/questionarios.memory-repository';
+import { PrismaPrivacidadeRepository } from './modules/privacidade/privacidade.prisma-repository';
+import { createPrivacidadeRouter } from './modules/privacidade/privacidade.routes';
+import { PrismaQuestionariosRepository } from './modules/questionarios/questionarios.prisma-repository';
 import { createQuestionariosRouter } from './modules/questionarios/questionarios.routes';
-import { InMemoryRespostasRepository } from './modules/respostas/respostas.memory-repository';
+import { PrismaRespostasRepository } from './modules/respostas/respostas.prisma-repository';
 import { createRespostasRouter } from './modules/respostas/respostas.routes';
-import { InMemoryTreinosRepository } from './modules/treinos/treinos.memory-repository';
+import { PrismaTreinosRepository } from './modules/treinos/treinos.prisma-repository';
 import { createTreinosRouter } from './modules/treinos/treinos.routes';
+import { identificarProfissional } from './shared/http/profissional-atual';
+import { createEmailSender } from './shared/mensageria/resend-email-sender';
 import { createObjectStorage } from './shared/storage/s3-object-storage';
 
 import type { Env } from './config/env';
+import type { PrismaClient } from './generated/prisma/client';
 
 /**
  * Registro único das rotas de cada módulo.
@@ -36,7 +48,8 @@ import type { Env } from './config/env';
  *   <modulo>.routes.ts      → rotas e composição das dependências do módulo
  *   <modulo>.controller.ts  → HTTP: lê a request, chama o serviço, monta a response
  *   <modulo>.service.ts     → regra de negócio, sem conhecer HTTP/Express
- *   <modulo>.repository.ts  → acesso a dados
+ *   <modulo>.repository.ts  → contrato de acesso a dados
+ *   <modulo>.prisma-repository.ts → o contrato no PostgreSQL, com Prisma
  *   <modulo>.openapi.ts     → contrato das rotas (registrado em src/openapi.ts)
  * Dependência só para baixo: routes → controller → service → repository.
  * Código transversal (erros, middlewares etc.) fica em src/shared/.
@@ -52,28 +65,51 @@ import type { Env } from './config/env';
  *   Listagens  → query com listQuerySchema(...) (page, pageSize, sort, q, filtros);
  *                resposta com paginate(...) → { data, meta }.
  */
-export function createRouter(env: Env): Router {
+export function createRouter(env: Env, prisma: PrismaClient): Router {
   // Repositórios criados uma vez e compartilhados entre os módulos (ex.: desativar
-  // aluno revoga convites). PROVISÓRIO: em memória até o Prisma; troca só aqui.
-  const alunos = new InMemoryAlunosRepository();
-  const convites = new InMemoryConvitesRepository();
-  const questionarios = new InMemoryQuestionariosRepository();
-  const respostas = new InMemoryRespostasRepository();
-  const feedbacks = new InMemoryFeedbacksRepository();
-  const fotos = new InMemoryFotosRepository();
-  const medidas = new InMemoryMedidasRepository();
-  const exercicios = new InMemoryExerciciosRepository();
-  const treinos = new InMemoryTreinosRepository();
-  const nutricao = new InMemoryNutricaoRepository();
+  // aluno revoga convites). Todos gravam no PostgreSQL.
+  const alunos = new PrismaAlunosRepository(prisma);
+  const convites = new PrismaConvitesRepository(prisma);
+  // Usuários e sessões; ativar o aluno marca o convite como usado (BE-AUT-02).
+  const auth = new PrismaAuthRepository(prisma);
+  const questionarios = new PrismaQuestionariosRepository(prisma);
+  const respostas = new PrismaRespostasRepository(prisma);
+  const feedbacks = new PrismaFeedbacksRepository(prisma);
+  const fotos = new PrismaFotosRepository(prisma);
+  const medidas = new PrismaMedidasRepository(prisma);
+  const exercicios = new PrismaExerciciosRepository(prisma);
+  const treinos = new PrismaTreinosRepository(prisma);
+  const nutricao = new PrismaNutricaoRepository(prisma);
   // Evolução só lê: junta peso/medidas, respostas e questionários.
-  const evolucao = new InMemoryEvolucaoRepository(medidas, respostas, questionarios);
+  const evolucao = new PrismaEvolucaoRepository(prisma);
   // Painel só lê: calcula frequência e carga a partir das execuções de treino.
-  const dashboard = new InMemoryDashboardRepository(treinos);
+  const dashboard = new PrismaDashboardRepository(prisma);
+  // Consentimentos, exportação e exclusão dos dados do aluno (BE-NFR-01).
+  const privacidade = new PrismaPrivacidadeRepository(prisma);
   // Arquivos (fotos): R2/S3 se as variáveis STORAGE_* existirem; senão as rotas de arquivo dão 503.
   const storage = createObjectStorage(env);
 
+  // Fila de e-mail e push (BE-NOT-01/02): os módulos só enfileiram; quem envia é o worker (server.ts).
+  const notificacoes = new NotificacoesService(
+    new PrismaNotificacoesRepository(prisma),
+    alunos,
+    auth,
+    createEmailSender(env),
+    CATALOGO,
+  );
+
   const router = Router();
 
+  router.use(
+    createAuthRouter(auth, alunos, convites, {
+      jwtSecret: env.JWT_SECRET,
+      accessTokenValidadeMinutos: env.ACCESS_TOKEN_VALIDADE_MINUTOS,
+      refreshTokenValidadeDias: env.REFRESH_TOKEN_VALIDADE_DIAS,
+    }),
+  );
+  // Daqui para baixo, as rotas são de um profissional (as de autenticação, acima, são públicas).
+  const accessTokens = new AccessTokens(env.JWT_SECRET, env.ACCESS_TOKEN_VALIDADE_MINUTOS);
+  router.use(identificarProfissional({ accessTokens, auth, alunos }));
   router.use(createAlunosRouter(alunos, convites));
   router.use(
     createConvitesRouter(alunos, convites, {
@@ -98,6 +134,12 @@ export function createRouter(env: Env): Router {
   router.use(createTreinosRouter(treinos, alunos, exercicios));
   router.use(createDashboardRouter(dashboard, alunos, exercicios));
   router.use(createNutricaoRouter(nutricao, alunos));
+  router.use(createNotificacoesRouter(notificacoes));
+  router.use(
+    createPrivacidadeRouter(privacidade, alunos, storage, {
+      urlValidadeSegundos: env.FOTO_URL_VALIDADE_SEGUNDOS,
+    }),
+  );
 
   return router;
 }

@@ -12,8 +12,8 @@ import type { Sexo } from '../alunos/alunos.repository';
  * é idempotente por ele. Os ids das perguntas não são fixos: o banco gera
  * (gen_random_uuid()) e o repositório em memória também.
  *
- * Hoje este arquivo abastece o repositório em memória. Com o Prisma, quem
- * cria os padrões é o seed SQL; se mudar algo aqui, mude lá também.
+ * No banco, quem cria os padrões é o seed SQL. Este arquivo só abastece o
+ * repositório em memória (testes); se mudar algo lá, mude aqui também.
  */
 
 export interface ModeloPadrao {

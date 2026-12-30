@@ -3,8 +3,7 @@ import type { SortOrder } from '../../shared/http/pagination';
 
 /**
  * Contrato de acesso a dados de alunos. O service só conhece esta interface;
- * hoje a implementação é em memória e, com a tabela alunos (DB-004), entra a
- * implementação com Prisma sem mexer no service.
+ * a implementação no PostgreSQL fica em alunos.prisma-repository.ts.
  *
  * Toda operação recebe o profissionalId: um profissional nunca enxerga aluno
  * de outro (aluno de outro profissional = "não encontrado").
@@ -65,6 +64,11 @@ export interface AlunosRepository {
   /** @throws EmailAlunoDuplicadoError */
   create: (dados: NovoAluno) => Promise<Aluno>;
   findById: (profissionalId: string, id: string) => Promise<Aluno | null>;
+  /**
+   * Busca sem filtrar pelo profissional. Só para quando o acesso já foi provado por
+   * um token: o do convite (BE-AUT-02) ou o do próprio aluno (profissional-atual.ts).
+   */
+  findByIdSemProfissional: (id: string) => Promise<Aluno | null>;
   /** Retorna null se o aluno não existir. @throws EmailAlunoDuplicadoError */
   update: (
     profissionalId: string,

@@ -2,9 +2,7 @@
  * Contrato de LEITURA do painel (BE-DSH-01). Só consulta; nada é gravado aqui.
  * O service calcula as métricas; o repositório só entrega os treinos feitos.
  *
- * Hoje a implementação é em memória (lê o repositório de treinos). Com o Prisma
- * vira SQL direto em execucoes_treino + series_execucao, usando o índice
- * (aluno_id, iniciado_em) que o DB-024 já criou para o painel.
+ * A implementação no PostgreSQL fica em dashboard.prisma-repository.ts.
  *
  * O service confere antes que os alunos são do profissional.
  */

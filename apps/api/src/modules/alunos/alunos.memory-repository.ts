@@ -40,6 +40,11 @@ export class InMemoryAlunosRepository implements AlunosRepository {
     return aluno ? structuredClone(aluno) : null;
   }
 
+  async findByIdSemProfissional(id: string): Promise<Aluno | null> {
+    const aluno = this.alunos.get(id);
+    return aluno ? structuredClone(aluno) : null;
+  }
+
   async update(
     profissionalId: string,
     id: string,

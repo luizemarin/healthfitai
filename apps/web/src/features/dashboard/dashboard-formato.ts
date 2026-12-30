@@ -30,9 +30,15 @@ export function textoDiasSemTreinar(dias: number | null): string {
   return dias === 1 ? '1 dia sem treinar' : `${String(dias)} dias sem treinar`;
 }
 
+/** Filtro da URL; ausente ou vazio ("?de=") = sem filtro. */
+function lerFiltro(params: URLSearchParams, nome: string): string | undefined {
+  const valor = params.get(nome);
+  return valor === null || valor === '' ? undefined : valor;
+}
+
 /** Lê o período da URL (?de=AAAA-MM-DD&ate=AAAA-MM-DD). */
 export function lerPeriodo(params: URLSearchParams): FiltroPeriodo {
-  return { de: params.get('de') || undefined, ate: params.get('ate') || undefined };
+  return { de: lerFiltro(params, 'de'), ate: lerFiltro(params, 'ate') };
 }
 
 /** Período como query string, para levar o mesmo período da lista para o detalhe e de volta. */

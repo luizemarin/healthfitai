@@ -14,8 +14,7 @@ import type { ExerciciosRepository } from './exercicios.repository';
  *     PATCH  /exercicios/:id      → editar
  *     DELETE /exercicios/:id      → excluir (lógico: treinos antigos continuam íntegros)
  *
- * O repositório entra por parâmetro (montado em routes.ts): hoje em memória;
- * com o Prisma basta trocar a implementação lá.
+ * O repositório entra por parâmetro (montado em routes.ts).
  */
 export function createExerciciosRouter(repository: ExerciciosRepository): Router {
   const controller = new ExerciciosController(new ExerciciosService(repository));

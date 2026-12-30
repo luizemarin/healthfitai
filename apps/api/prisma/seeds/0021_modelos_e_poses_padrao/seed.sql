@@ -16,8 +16,8 @@
 -- IDEMPOTENTE (pode rodar quantas vezes quiser, o resultado é o mesmo):
 --   - modelos e poses têm id FIXO, escrito aqui; se o id já existe, pula
 --     (ON CONFLICT (id) DO NOTHING).
---   - perguntas usam o único (modelo_id, ordem) do DB-008; se a posição já
---     existe no modelo, pula (ON CONFLICT (modelo_id, ordem) DO NOTHING).
+--   - perguntas usam o único (modelo_id, versao, ordem); se a posição já
+--     existe no modelo, pula (ON CONFLICT (modelo_id, versao, ordem) DO NOTHING).
 -- "Pula" e não "atualiza" de propósito: nada é sobrescrito. Mudar o conteúdo
 -- de um padrão = novo seed com novos ids (e desativar o antigo).
 --
@@ -61,9 +61,9 @@ CROSS JOIN (VALUES
     (6,  'Tem alguma destas condições de saúde?', 'multipla_escolha',
          '["Hipertensão","Diabetes","Doença cardíaca","Asma","Colesterol alto","Nenhuma","Outra"]',
          true,  false, NULL, NULL, NULL),
-    (7,  'Usa algum medicamento de forma contínua? Qual?', 'texto', NULL,
+    (7,  'Usa algum medicamento de forma contínua? Qual?', 'texto_longo', NULL,
          false, false, NULL, NULL, NULL),
-    (8,  'Já teve lesões ou cirurgias? Quais e quando?', 'texto', NULL,
+    (8,  'Já teve lesões ou cirurgias? Quais e quando?', 'texto_longo', NULL,
          false, false, NULL, NULL, NULL),
     (9,  'Sente dor em alguma destas regiões?', 'multipla_escolha',
          '["Cervical","Ombro","Lombar","Quadril","Joelho","Tornozelo","Nenhuma"]',
@@ -79,10 +79,10 @@ CROSS JOIN (VALUES
     (14, 'Consome bebida alcoólica?', 'escolha_unica',
          '["Não","Socialmente","Semanalmente","Diariamente"]',
          true,  false, NULL, NULL, NULL),
-    (15, 'Algo mais que o seu profissional deva saber?', 'texto', NULL,
+    (15, 'Algo mais que o seu profissional deva saber?', 'texto_longo', NULL,
          false, false, NULL, NULL, NULL)
 ) AS p(ordem, enunciado, tipo, opcoes, obrigatoria, exibir_evolucao, unidade, min, max)
-ON CONFLICT ("modelo_id", "ordem") DO NOTHING;
+ON CONFLICT ("modelo_id", "versao", "ordem") DO NOTHING;
 
 -- Perguntas extras só da anamnese feminina (continuam a numeração: 16 a 19).
 INSERT INTO "perguntas"
@@ -96,7 +96,7 @@ VALUES
      'escolha_unica', '["Sim","Não"]', true),
     ('00000000-0000-4000-a000-000000000002', 19, 'Está na menopausa?',
      'escolha_unica', '["Sim","Não","Não sei"]', true)
-ON CONFLICT ("modelo_id", "ordem") DO NOTHING;
+ON CONFLICT ("modelo_id", "versao", "ordem") DO NOTHING;
 
 -- ─── 3 · Avaliação postural (5 testes) ──────────────────────────────────────
 -- Preenchida pelo PROFISSIONAL. Vale para qualquer sexo (sexo_alvo NULL).
@@ -147,9 +147,9 @@ FROM (VALUES
          '["Inclinação excessiva do tronco","Hiperlordose lombar","Braços caem à frente","Calcanhares saem do chão","Sem compensações"]',
          true),
     -- Fechamento
-    (12, 'Observações gerais da avaliação', 'texto', NULL, false)
+    (12, 'Observações gerais da avaliação', 'texto_longo', NULL, false)
 ) AS p(ordem, enunciado, tipo, opcoes, obrigatoria)
-ON CONFLICT ("modelo_id", "ordem") DO NOTHING;
+ON CONFLICT ("modelo_id", "versao", "ordem") DO NOTHING;
 
 -- ─── 4 · Poses de foto padrão ───────────────────────────────────────────────
 

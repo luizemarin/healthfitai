@@ -2,8 +2,8 @@ import type { PAPEIS } from './fotos.schemas';
 
 /**
  * Contrato de acesso a dados de poses (DB-014) e fotos (DB-015). O service só
- * conhece esta interface; hoje a implementação é em memória e, com o Prisma,
- * entra a implementação com banco sem mexer no service.
+ * conhece esta interface; a implementação no PostgreSQL fica em
+ * fotos.prisma-repository.ts.
  *
  * Poses: toda operação recebe o profissionalId (pose de outro profissional =
  * "não encontrada"). Fotos: o service confere antes que o aluno é do

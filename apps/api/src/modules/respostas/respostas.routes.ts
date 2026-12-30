@@ -23,8 +23,7 @@ import type { QuestionariosRepository } from '../questionarios/questionarios.rep
  * BE-FBK-04 · Ao enviar um feedback com "feedbackId", ele passa a "respondido"
  * (`feedbacks` = FeedbacksService, montado em routes.ts).
  *
- * Os repositórios entram por parâmetro (montados em routes.ts): hoje em memória;
- * com o Prisma basta trocar a implementação lá.
+ * Os repositórios entram por parâmetro (montados em routes.ts).
  */
 export function createRespostasRouter(
   repository: RespostasRepository,

@@ -24,8 +24,7 @@ import type { QuestionariosRepository } from '../questionarios/questionarios.rep
  *   BE-FBK-05 · Comentários do profissional
  *     POST  /alunos/:alunoId/feedbacks/:id/comentarios
  *
- * Os repositórios entram por parâmetro (montados em routes.ts): hoje em memória;
- * com o Prisma basta trocar a implementação lá.
+ * Os repositórios entram por parâmetro (montados em routes.ts).
  */
 export function createFeedbacksRouter(
   repository: FeedbacksRepository,

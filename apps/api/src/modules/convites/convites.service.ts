@@ -26,7 +26,7 @@ const Erros = {
 };
 
 export interface ConvitesConfig {
-  /** Página que o aluno abre (ex.: https://app.healthfitai.com/convite). */
+  /** Link que abre o app do aluno (ex.: healthfitai://convite). */
   urlBase: string;
   /** Validade do link em horas. */
   validadeHoras: number;
@@ -45,7 +45,7 @@ export interface ConviteGerado {
  *   revogar  → revoga o válido; o link para de funcionar
  *   listar   → histórico do aluno com o status calculado
  * Uso único e expiração: o convite guarda expiraEm e usadoEm. Quem marca o uso
- * é a ativação da conta pelo aluno (BE-AUT-02).
+ * é a ativação da conta pelo aluno (BE-AUT-02, POST /auth/convites/ativar).
  */
 export class ConvitesService {
   private readonly alunos: AlunosRepository;
