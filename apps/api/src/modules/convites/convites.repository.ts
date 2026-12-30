@@ -1,7 +1,6 @@
 /**
  * Contrato de acesso a dados de convites (tabela convites, DB-005).
- * Hoje a implementação é em memória; com o Prisma entra outra implementação
- * desta mesma interface, sem mexer no service.
+ * A implementação no PostgreSQL fica em convites.prisma-repository.ts.
  *
  * Regras que o repositório respeita (iguais às da migration):
  *   - guarda só o hash do token, nunca o token puro;
@@ -48,4 +47,8 @@ export interface ConvitesRepository {
   findValidoByAluno: (alunoId: string, agora: Date) => Promise<Convite | null>;
   /** Revoga os convites válidos do aluno. Retorna quantos foram revogados. */
   revogarValidos: (alunoId: string, agora: Date) => Promise<number>;
+  /** BE-AUT-02 · Convite pelo hash do token do link, ou null. */
+  findByTokenHash: (tokenHash: string) => Promise<Convite | null>;
+  /** BE-AUT-02 · Marca o convite como usado (ativação da conta do aluno). */
+  marcarUsado: (id: string, agora: Date) => Promise<void>;
 }

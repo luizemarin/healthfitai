@@ -15,8 +15,7 @@ import type { AlunosRepository } from '../alunos/alunos.repository';
  *   PATCH  /planos-nutricionais/:id                    → editar o plano em uso
  *   DELETE /planos-nutricionais/:id                    → encerrar o plano em uso (fica no histórico)
  *
- * Os repositórios entram por parâmetro (montados em routes.ts): hoje em memória;
- * com o Prisma basta trocar a implementação lá.
+ * Os repositórios entram por parâmetro (montados em routes.ts).
  */
 export function createNutricaoRouter(
   repository: NutricaoRepository,

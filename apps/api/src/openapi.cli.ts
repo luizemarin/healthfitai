@@ -1,5 +1,5 @@
 import { readFile, writeFile } from 'node:fs/promises';
-import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import SwaggerParser from '@apidevtools/swagger-parser';
 
@@ -10,7 +10,7 @@ import { createOpenApiDocument } from './openapi';
  *   npm run openapi:generate → valida e grava o arquivo
  *   npm run openapi:check    → valida e falha se o arquivo estiver desatualizado
  */
-const OUTPUT_PATH = path.resolve(__dirname, '..', 'openapi.json');
+const OUTPUT_PATH = fileURLToPath(new URL('../openapi.json', import.meta.url));
 
 type ParserInput = Exclude<Parameters<typeof SwaggerParser.validate>[0], string>;
 

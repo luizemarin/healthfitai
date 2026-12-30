@@ -19,7 +19,7 @@ const ESPERA_BUSCA_MS = 300;
 function lerFiltros(params: URLSearchParams): FiltrosExercicios {
   const q = params.get('q')?.trim();
   const page = Number(params.get('page'));
-  return { q: q || undefined, page: Number.isInteger(page) && page > 0 ? page : 1 };
+  return { q: q === '' ? undefined : q, page: Number.isInteger(page) && page > 0 ? page : 1 };
 }
 
 /** FE-EXE-01 · Biblioteca de exercícios: listar, buscar, criar, editar e excluir. */

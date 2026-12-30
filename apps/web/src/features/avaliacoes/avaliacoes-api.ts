@@ -17,7 +17,7 @@ export type RespostaAvaliacao = NonNullable<FinalizarAvaliacao['respostas']>[num
 
 export const AVALIACOES_POR_PAGINA = 20;
 
-/** PROVISÓRIO até o login (FE-AUT-01): a API ainda pede o profissional neste header. */
+/** PROVISÓRIO até a autorização no back (BE-AUT-05): a API ainda pede o profissional neste header. */
 const header = (): { 'x-profissional-id': string } => ({
   'x-profissional-id': config.profissionalId,
 });

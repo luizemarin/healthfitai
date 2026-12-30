@@ -29,6 +29,12 @@
           "photosPermission": "O HealthFitAI acessa suas fotos para você escolher as fotos de evolução pedidas pelo seu treinador.",
           "microphonePermission": false
         }
+      ],
+      [
+        "expo-notifications",
+        {
+          "defaultChannel": "default"
+        }
       ]
     ]
   }

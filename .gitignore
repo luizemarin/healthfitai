@@ -2,6 +2,9 @@ node_modules/
 dist/
 *.tsbuildinfo
 
+# Prisma Client: gerado por "prisma generate" (npm install / npm run dev:api)
+apps/api/src/generated/
+
 # Variáveis de ambiente (apenas .env.example é versionado)
 .env
 .env.*

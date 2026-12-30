@@ -101,7 +101,6 @@ export class AlunosService {
    * continuam guardados. O convite ainda válido é revogado para o link parar de
    * funcionar. Revoga antes de desativar: se algo falhar no meio, o pior caso é
    * um convite revogado à toa (basta reenviar), nunca um aluno inativo com link vivo.
-   * Com o Prisma, os dois passos vão numa transação.
    */
   async desativar(profissionalId: string, id: string): Promise<Aluno> {
     const aluno = await this.buscarPorId(profissionalId, id);

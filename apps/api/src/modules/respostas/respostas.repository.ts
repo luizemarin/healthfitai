@@ -4,9 +4,8 @@ import type { TipoModelo } from '../questionarios/questionarios.repository';
 
 /**
  * Contrato de acesso a dados das respostas. O service só conhece esta
- * interface; hoje a implementação é em memória e, com as tabelas submissoes
- * (DB-009) e respostas (DB-010), entra a implementação com Prisma sem mexer
- * no service.
+ * interface; a implementação no PostgreSQL fica em
+ * respostas.prisma-repository.ts.
  *
  * Toda leitura recebe o alunoId: uma submissão de outro aluno = "não encontrada".
  * (Quem garante que o aluno é do profissional é o service, pelo AlunosRepository.)

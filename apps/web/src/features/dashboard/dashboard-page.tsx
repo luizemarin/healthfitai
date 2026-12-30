@@ -41,7 +41,7 @@ function lerFiltros(params: URLSearchParams): FiltrosDashboard {
   const page = Number(params.get('page'));
   return {
     ...lerPeriodo(params),
-    q: q || undefined,
+    q: q === '' ? undefined : q,
     ativo: params.get('ativo') === 'false' ? 'false' : undefined,
     sort,
     page: Number.isInteger(page) && page > 0 ? page : 1,

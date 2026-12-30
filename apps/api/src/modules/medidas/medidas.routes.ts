@@ -20,8 +20,7 @@ import type { AlunosRepository } from '../alunos/alunos.repository';
  *     POST  /alunos/:alunoId/medidas         → registrar as medidas de um dia (várias de uma vez)
  *     GET   /alunos/:alunoId/medidas         → histórico (tipo, período, paginação)
  *
- * Os repositórios entram por parâmetro (montados em routes.ts): hoje em memória;
- * com o Prisma basta trocar a implementação lá.
+ * Os repositórios entram por parâmetro (montados em routes.ts).
  */
 export function createMedidasRouter(
   repository: MedidasRepository,

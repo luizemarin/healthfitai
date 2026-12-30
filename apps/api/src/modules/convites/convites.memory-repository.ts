@@ -48,6 +48,18 @@ export class InMemoryConvitesRepository implements ConvitesRepository {
     return validos.length;
   }
 
+  async findByTokenHash(tokenHash: string): Promise<Convite | null> {
+    const convite = [...this.convites.values()].find((item) => item.tokenHash === tokenHash);
+    return convite ? structuredClone(convite) : null;
+  }
+
+  async marcarUsado(id: string, agora: Date): Promise<void> {
+    const convite = this.convites.get(id);
+    if (convite) {
+      this.convites.set(id, { ...convite, usadoEm: agora });
+    }
+  }
+
   private doAluno(alunoId: string): Convite[] {
     return [...this.convites.values()].filter((convite) => convite.alunoId === alunoId);
   }

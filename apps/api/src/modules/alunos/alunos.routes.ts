@@ -19,8 +19,7 @@ import type { ConvitesRepository } from '../convites/convites.repository';
  *   BE-ALU-03 · Perfil
  *     GET   /alunos/:id/perfil
  *
- * Os repositórios entram por parâmetro (montados em routes.ts): hoje em memória;
- * com o Prisma basta trocar a implementação lá.
+ * Os repositórios entram por parâmetro (montados em routes.ts).
  */
 export function createAlunosRouter(
   repository: AlunosRepository,

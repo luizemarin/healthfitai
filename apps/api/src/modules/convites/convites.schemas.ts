@@ -26,7 +26,7 @@ export const conviteGeradoResponseSchema = conviteResponseSchema
   .extend({
     link: z.url().meta({
       description: 'Link único para o aluno ativar a conta. Só é mostrado agora: guarde ou envie.',
-      example: 'http://localhost:8081/convite?token=Q2xhdWRlLUhlYWx0aEZpdEFJLXRva2VuLWV4ZW1wbG8',
+      example: 'healthfitai://convite?token=Q2xhdWRlLUhlYWx0aEZpdEFJLXRva2VuLWV4ZW1wbG8',
     }),
   })
   .meta({ id: 'ConviteGerado' });

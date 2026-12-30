@@ -6,7 +6,258 @@
     "description": "API do HealthFitAI (app do aluno e painel do profissional)."
   },
   "components": {
+    "securitySchemes": {
+      "tokenDeAcesso": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "O \"accessToken\" recebido em POST /auth/login."
+      }
+    },
     "schemas": {
+      "Sessao": {
+        "type": "object",
+        "properties": {
+          "tokenType": {
+            "type": "string",
+            "enum": [
+              "Bearer"
+            ]
+          },
+          "accessToken": {
+            "type": "string",
+            "description": "Enviar em Authorization: Bearer <accessToken>. Vale poucos minutos."
+          },
+          "accessTokenExpiraEm": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "refreshToken": {
+            "type": "string",
+            "description": "Guarde em armazenamento seguro. Use em /auth/refresh para renovar a sessão; cada uso gera um novo e invalida o anterior."
+          },
+          "refreshTokenExpiraEm": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "usuario": {
+            "$ref": "#/components/schemas/UsuarioLogado"
+          }
+        },
+        "required": [
+          "tokenType",
+          "accessToken",
+          "accessTokenExpiraEm",
+          "refreshToken",
+          "refreshTokenExpiraEm",
+          "usuario"
+        ]
+      },
+      "UsuarioLogado": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "nome": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "papel": {
+            "type": "string",
+            "enum": [
+              "profissional",
+              "aluno"
+            ]
+          },
+          "profissionalId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Preenchido quando papel = profissional."
+          },
+          "alunoId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Preenchido quando papel = aluno."
+          }
+        },
+        "required": [
+          "id",
+          "nome",
+          "email",
+          "papel",
+          "profissionalId",
+          "alunoId"
+        ]
+      },
+      "ErrorResponse": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "example": "VALIDATION_ERROR"
+              },
+              "message": {
+                "type": "string",
+                "example": "Dados de entrada inválidos."
+              },
+              "details": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "field": {
+                      "type": "string",
+                      "example": "body.email"
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Formato de e-mail inválido"
+                    }
+                  },
+                  "required": [
+                    "field",
+                    "message"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ]
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "description": "Formato único de erro da API."
+      },
+      "CadastroProfissional": {
+        "type": "object",
+        "properties": {
+          "nome": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 120,
+            "example": "Carla Mendes"
+          },
+          "email": {
+            "type": "string",
+            "maxLength": 254,
+            "example": "carla@email.com"
+          },
+          "senha": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "[A-Za-z]",
+            "description": "De 8 a 128 caracteres, com pelo menos uma letra e um número."
+          },
+          "registroProfissional": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 30,
+            "example": "123456-G/SP"
+          }
+        },
+        "required": [
+          "nome",
+          "email",
+          "senha"
+        ],
+        "additionalProperties": false
+      },
+      "Login": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "maxLength": 254,
+            "example": "carla@email.com"
+          },
+          "senha": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "email",
+          "senha"
+        ],
+        "additionalProperties": false
+      },
+      "ConviteAtivacao": {
+        "type": "object",
+        "properties": {
+          "nome": {
+            "type": "string",
+            "description": "Nome do aluno, para a tela de boas-vindas."
+          },
+          "email": {
+            "type": "string",
+            "description": "E-mail que será o login do aluno."
+          },
+          "expiraEm": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "nome",
+          "email",
+          "expiraEm"
+        ]
+      },
+      "AtivarConvite": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512,
+            "description": "Valor de ?token= do link de convite."
+          },
+          "senha": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "[A-Za-z]",
+            "description": "De 8 a 128 caracteres, com pelo menos uma letra e um número."
+          }
+        },
+        "required": [
+          "token",
+          "senha"
+        ],
+        "additionalProperties": false
+      },
+      "RefreshToken": {
+        "type": "object",
+        "properties": {
+          "refreshToken": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          }
+        },
+        "required": [
+          "refreshToken"
+        ],
+        "additionalProperties": false
+      },
       "Aluno": {
         "type": "object",
         "properties": {
@@ -63,52 +314,6 @@
           "criadoEm",
           "atualizadoEm"
         ]
-      },
-      "ErrorResponse": {
-        "type": "object",
-        "properties": {
-          "error": {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "example": "VALIDATION_ERROR"
-              },
-              "message": {
-                "type": "string",
-                "example": "Dados de entrada inválidos."
-              },
-              "details": {
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "properties": {
-                    "field": {
-                      "type": "string",
-                      "example": "body.email"
-                    },
-                    "message": {
-                      "type": "string",
-                      "example": "Formato de e-mail inválido"
-                    }
-                  },
-                  "required": [
-                    "field",
-                    "message"
-                  ]
-                }
-              }
-            },
-            "required": [
-              "code",
-              "message"
-            ]
-          }
-        },
-        "required": [
-          "error"
-        ],
-        "description": "Formato único de erro da API."
       },
       "CriarAluno": {
         "type": "object",
@@ -376,7 +581,7 @@
             "type": "string",
             "format": "uri",
             "description": "Link único para o aluno ativar a conta. Só é mostrado agora: guarde ou envie.",
-            "example": "http://localhost:8081/convite?token=Q2xhdWRlLUhlYWx0aEZpdEFJLXRva2VuLWV4ZW1wbG8"
+            "example": "healthfitai://convite?token=Q2xhdWRlLUhlYWx0aEZpdEFJLXRva2VuLWV4ZW1wbG8"
           }
         },
         "required": [
@@ -3730,11 +3935,1202 @@
         },
         "additionalProperties": false,
         "description": "Só os campos enviados mudam. \"refeicoes\" substitui a lista inteira."
+      },
+      "DispositivoPush": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Guarde no app: é usado para remover o aparelho ao sair."
+          },
+          "criadoEm": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "criadoEm"
+        ]
+      },
+      "RegistrarDispositivoPush": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "maxLength": 200,
+            "pattern": "^Expo(nent)?PushToken\\[[^\\s[\\]]+\\]$",
+            "example": "ExponentPushToken[xxxxxxxxxxxxxxxxxxxxxx]"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "additionalProperties": false
+      },
+      "TermoConsentimento": {
+        "type": "object",
+        "properties": {
+          "tipo": {
+            "type": "string",
+            "enum": [
+              "saude",
+              "fotos"
+            ]
+          },
+          "versao": {
+            "type": "string"
+          },
+          "titulo": {
+            "type": "string"
+          },
+          "resumo": {
+            "type": "string"
+          },
+          "secoes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "titulo": {
+                  "type": "string"
+                },
+                "texto": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "titulo",
+                "texto"
+              ]
+            }
+          },
+          "declaracao": {
+            "type": "string",
+            "description": "Texto do checkbox, que deve começar desmarcado."
+          }
+        },
+        "required": [
+          "tipo",
+          "versao",
+          "titulo",
+          "resumo",
+          "secoes",
+          "declaracao"
+        ]
+      },
+      "ConsentimentosAluno": {
+        "type": "object",
+        "properties": {
+          "situacao": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "tipo": {
+                  "type": "string",
+                  "enum": [
+                    "saude",
+                    "fotos"
+                  ]
+                },
+                "versaoAtual": {
+                  "type": "string"
+                },
+                "ativo": {
+                  "type": "boolean",
+                  "description": "false = nunca aceitou, retirou o aceite ou o termo mudou: mostre o termo."
+                }
+              },
+              "required": [
+                "tipo",
+                "versaoAtual",
+                "ativo"
+              ]
+            }
+          },
+          "historico": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Consentimento"
+            },
+            "description": "Todos os aceites, do mais novo para o mais antigo."
+          }
+        },
+        "required": [
+          "situacao",
+          "historico"
+        ]
+      },
+      "Consentimento": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "tipo": {
+            "type": "string",
+            "example": "saude"
+          },
+          "versaoTermo": {
+            "type": "string"
+          },
+          "concedidoPor": {
+            "type": "string",
+            "enum": [
+              "titular",
+              "responsavel"
+            ]
+          },
+          "aceitoEm": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "revogadoEm": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "tipo",
+          "versaoTermo",
+          "concedidoPor",
+          "aceitoEm",
+          "revogadoEm"
+        ]
+      },
+      "AceitarTermo": {
+        "type": "object",
+        "properties": {
+          "tipo": {
+            "type": "string",
+            "enum": [
+              "saude",
+              "fotos"
+            ]
+          },
+          "versaoTermo": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 20,
+            "description": "\"versao\" recebida em GET /privacidade/termos.",
+            "example": "1.0"
+          },
+          "aceito": {
+            "type": "boolean",
+            "enum": [
+              true
+            ],
+            "description": "Valor do checkbox, que deve começar desmarcado."
+          }
+        },
+        "required": [
+          "tipo",
+          "versaoTermo",
+          "aceito"
+        ],
+        "additionalProperties": false
+      },
+      "ExportacaoDados": {
+        "type": "object",
+        "properties": {
+          "geradoEm": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "cadastro": {
+            "type": "object",
+            "properties": {
+              "nome": {
+                "type": "string"
+              },
+              "sexo": {
+                "type": "string"
+              },
+              "dataNascimento": {
+                "type": "string",
+                "format": "date"
+              },
+              "email": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "telefone": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "ativo": {
+                "type": "boolean"
+              },
+              "criadoEm": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "nome",
+              "sexo",
+              "dataNascimento",
+              "email",
+              "telefone",
+              "ativo",
+              "criadoEm"
+            ]
+          },
+          "responsaveis": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "nome": {
+                  "type": "string"
+                },
+                "email": {
+                  "type": "string"
+                },
+                "telefone": {
+                  "type": "string"
+                },
+                "parentesco": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "nome",
+                "email",
+                "telefone",
+                "parentesco"
+              ]
+            }
+          },
+          "consentimentos": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "tipo": {
+                  "type": "string"
+                },
+                "versaoTermo": {
+                  "type": "string"
+                },
+                "concedidoPor": {
+                  "type": "string",
+                  "enum": [
+                    "titular",
+                    "responsavel"
+                  ]
+                },
+                "aceitoEm": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "revogadoEm": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
+                },
+                "ip": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "tipo",
+                "versaoTermo",
+                "concedidoPor",
+                "aceitoEm",
+                "revogadoEm",
+                "ip"
+              ]
+            }
+          },
+          "questionarios": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "tipo": {
+                  "type": "string",
+                  "example": "anamnese"
+                },
+                "nome": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string",
+                  "example": "final"
+                },
+                "preenchidoPor": {
+                  "type": "string",
+                  "enum": [
+                    "profissional",
+                    "aluno"
+                  ]
+                },
+                "respondidoEm": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
+                },
+                "respostas": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "pergunta": {
+                        "type": "string"
+                      },
+                      "resposta": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        ]
+                      },
+                      "unidade": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "pergunta",
+                      "resposta",
+                      "unidade"
+                    ]
+                  }
+                },
+                "comentarios": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "texto": {
+                        "type": "string"
+                      },
+                      "criadoEm": {
+                        "type": "string",
+                        "format": "date-time"
+                      }
+                    },
+                    "required": [
+                      "texto",
+                      "criadoEm"
+                    ]
+                  },
+                  "description": "Comentários do profissional (só em feedbacks)."
+                }
+              },
+              "required": [
+                "tipo",
+                "nome",
+                "status",
+                "preenchidoPor",
+                "respondidoEm",
+                "respostas",
+                "comentarios"
+              ]
+            },
+            "description": "Anamneses, avaliações e feedbacks, inclusive rascunhos."
+          },
+          "pesos": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "dataRegistro": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "pesoKg": {
+                  "type": "number"
+                },
+                "registradoPor": {
+                  "type": "string",
+                  "enum": [
+                    "profissional",
+                    "aluno"
+                  ]
+                }
+              },
+              "required": [
+                "dataRegistro",
+                "pesoKg",
+                "registradoPor"
+              ]
+            }
+          },
+          "medidas": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "dataRegistro": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "medida": {
+                  "type": "string"
+                },
+                "valor": {
+                  "type": "number"
+                },
+                "unidade": {
+                  "type": "string"
+                },
+                "registradoPor": {
+                  "type": "string",
+                  "enum": [
+                    "profissional",
+                    "aluno"
+                  ]
+                }
+              },
+              "required": [
+                "dataRegistro",
+                "medida",
+                "valor",
+                "unidade",
+                "registradoPor"
+              ]
+            }
+          },
+          "fotos": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "dataRegistro": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "pose": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string",
+                  "format": "uri",
+                  "description": "Link temporário: baixe a foto antes de \"expiraEm\"."
+                },
+                "expiraEm": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "dataRegistro",
+                "pose",
+                "url",
+                "expiraEm"
+              ]
+            }
+          },
+          "treinos": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "nome": {
+                  "type": "string"
+                },
+                "ativo": {
+                  "type": "boolean"
+                },
+                "criadoEm": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "exercicios": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "exercicio": {
+                        "type": "string"
+                      },
+                      "series": {
+                        "type": "integer"
+                      },
+                      "repeticoes": {
+                        "type": "string"
+                      },
+                      "descansoSegundos": {
+                        "type": "integer"
+                      },
+                      "cargaKg": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "exercicio",
+                      "series",
+                      "repeticoes",
+                      "descansoSegundos",
+                      "cargaKg"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "nome",
+                "ativo",
+                "criadoEm",
+                "exercicios"
+              ]
+            }
+          },
+          "treinosRealizados": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "treino": {
+                  "type": "string"
+                },
+                "iniciadoEm": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "duracaoSegundos": {
+                  "type": "integer"
+                },
+                "series": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "exercicio": {
+                        "type": "string"
+                      },
+                      "serie": {
+                        "type": "integer"
+                      },
+                      "repeticoes": {
+                        "type": "integer"
+                      },
+                      "cargaKg": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "descansoSegundos": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "exercicio",
+                      "serie",
+                      "repeticoes",
+                      "cargaKg",
+                      "descansoSegundos"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "treino",
+                "iniciadoEm",
+                "duracaoSegundos",
+                "series"
+              ]
+            }
+          },
+          "planosNutricionais": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "nome": {
+                  "type": "string"
+                },
+                "observacoes": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "ativo": {
+                  "type": "boolean"
+                },
+                "criadoEm": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "refeicoes": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "refeicao": {
+                        "type": "string"
+                      },
+                      "horario": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "example": "07:30"
+                      },
+                      "descricao": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "refeicao",
+                      "horario",
+                      "descricao"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "nome",
+                "observacoes",
+                "ativo",
+                "criadoEm",
+                "refeicoes"
+              ]
+            }
+          }
+        },
+        "required": [
+          "geradoEm",
+          "cadastro",
+          "responsaveis",
+          "consentimentos",
+          "questionarios",
+          "pesos",
+          "medidas",
+          "fotos",
+          "treinos",
+          "treinosRealizados",
+          "planosNutricionais"
+        ]
+      },
+      "ExclusaoDados": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Protocolo do pedido."
+          },
+          "solicitante": {
+            "type": "string",
+            "enum": [
+              "titular",
+              "responsavel"
+            ]
+          },
+          "concluidoEm": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "solicitante",
+          "concluidoEm"
+        ]
+      },
+      "ExcluirDados": {
+        "type": "object",
+        "properties": {
+          "confirmacao": {
+            "type": "string",
+            "enum": [
+              "EXCLUIR"
+            ]
+          }
+        },
+        "required": [
+          "confirmacao"
+        ],
+        "additionalProperties": false
       }
     },
     "parameters": {}
   },
   "paths": {
+    "/auth/cadastro": {
+      "post": {
+        "tags": [
+          "Autenticação"
+        ],
+        "summary": "Cadastrar profissional",
+        "description": "Cria a conta do profissional e já abre a sessão. 409 se o e-mail já estiver cadastrado (EMAIL_EM_USO).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CadastroProfissional"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Sessão aberta.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sessao"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requisição inválida (validação, JSON malformado).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflito.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erro interno.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/login": {
+      "post": {
+        "tags": [
+          "Autenticação"
+        ],
+        "summary": "Entrar",
+        "description": "Login com e-mail e senha, para profissional e aluno (o papel vem em usuario.papel). 401 CREDENCIAIS_INVALIDAS se e-mail ou senha estiverem errados; 403 USUARIO_INATIVO se o acesso estiver desativado.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Login"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Sessão aberta.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sessao"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requisição inválida (validação, JSON malformado).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sem permissão.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erro interno.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/convites/{token}": {
+      "get": {
+        "tags": [
+          "Autenticação"
+        ],
+        "summary": "Conferir link de convite",
+        "description": "Confere o link antes de o app pedir a senha. 404 CONVITE_INVALIDO; 409 CONVITE_EXPIRADO, CONVITE_REVOGADO, CONVITE_JA_USADO, ACESSO_JA_ATIVADO, ALUNO_INATIVO ou ALUNO_SEM_EMAIL.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "required": true,
+            "name": "token",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Convite válido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConviteAtivacao"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requisição inválida (validação, JSON malformado).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recurso não encontrado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflito.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erro interno.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/convites/ativar": {
+      "post": {
+        "tags": [
+          "Autenticação"
+        ],
+        "summary": "Ativar acesso do aluno",
+        "description": "O aluno define a senha pelo link de convite e já entra. O convite passa a \"usado\" e o e-mail do cadastro vira o login. Mesmos erros de \"Conferir link de convite\", e ainda 409 EMAIL_EM_USO se o e-mail já tiver acesso.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AtivarConvite"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Sessão aberta.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sessao"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requisição inválida (validação, JSON malformado).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recurso não encontrado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflito.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erro interno.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/refresh": {
+      "post": {
+        "tags": [
+          "Autenticação"
+        ],
+        "summary": "Renovar sessão",
+        "description": "Troca o refresh token por um par novo; o refresh token enviado deixa de valer. 401 SESSAO_INVALIDA ou SESSAO_EXPIRADA: volte para o login. Reutilizar um refresh token já trocado encerra todas as sessões do usuário (proteção contra token copiado). 403 USUARIO_INATIVO se o acesso tiver sido desativado.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefreshToken"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Sessão aberta.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sessao"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requisição inválida (validação, JSON malformado).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sem permissão.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erro interno.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/logout": {
+      "post": {
+        "tags": [
+          "Autenticação"
+        ],
+        "summary": "Sair",
+        "description": "Encerra a sessão do refresh token. Sempre 204 (mesmo se a sessão já tiver acabado). O access token atual continua válido até vencer (poucos minutos): apague-o no cliente.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefreshToken"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Sessão encerrada."
+          },
+          "400": {
+            "description": "Requisição inválida (validação, JSON malformado).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erro interno.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/logout-todos": {
+      "post": {
+        "tags": [
+          "Autenticação"
+        ],
+        "summary": "Sair de todos os dispositivos",
+        "description": "Encerra todas as sessões do usuário dono do refresh token. 401 SESSAO_INVALIDA ou SESSAO_EXPIRADA se o refresh token não estiver ativo.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefreshToken"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Sessões encerradas."
+          },
+          "400": {
+            "description": "Requisição inválida (validação, JSON malformado).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erro interno.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/alunos": {
       "post": {
         "tags": [
@@ -3746,10 +5142,10 @@
             "schema": {
               "type": "string",
               "format": "uuid",
-              "description": "Id do profissional (provisório até o login, BE-AUT-01)."
+              "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token."
             },
             "required": true,
-            "description": "Id do profissional (provisório até o login, BE-AUT-01).",
+            "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token.",
             "name": "x-profissional-id",
             "in": "header"
           }
@@ -3910,10 +5306,10 @@
             "schema": {
               "type": "string",
               "format": "uuid",
-              "description": "Id do profissional (provisório até o login, BE-AUT-01)."
+              "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token."
             },
             "required": true,
-            "description": "Id do profissional (provisório até o login, BE-AUT-01).",
+            "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token.",
             "name": "x-profissional-id",
             "in": "header"
           }
@@ -3997,10 +5393,10 @@
             "schema": {
               "type": "string",
               "format": "uuid",
-              "description": "Id do profissional (provisório até o login, BE-AUT-01)."
+              "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token."
             },
             "required": true,
-            "description": "Id do profissional (provisório até o login, BE-AUT-01).",
+            "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token.",
             "name": "x-profissional-id",
             "in": "header"
           }
@@ -4078,10 +5474,10 @@
             "schema": {
               "type": "string",
               "format": "uuid",
-              "description": "Id do profissional (provisório até o login, BE-AUT-01)."
+              "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token."
             },
             "required": true,
-            "description": "Id do profissional (provisório até o login, BE-AUT-01).",
+            "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token.",
             "name": "x-profissional-id",
             "in": "header"
           }
@@ -4181,10 +5577,10 @@
             "schema": {
               "type": "string",
               "format": "uuid",
-              "description": "Id do profissional (provisório até o login, BE-AUT-01)."
+              "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token."
             },
             "required": true,
-            "description": "Id do profissional (provisório até o login, BE-AUT-01).",
+            "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token.",
             "name": "x-profissional-id",
             "in": "header"
           }
@@ -4264,10 +5660,10 @@
             "schema": {
               "type": "string",
               "format": "uuid",
-              "description": "Id do profissional (provisório até o login, BE-AUT-01)."
+              "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token."
             },
             "required": true,
-            "description": "Id do profissional (provisório até o login, BE-AUT-01).",
+            "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token.",
             "name": "x-profissional-id",
             "in": "header"
           }
@@ -4357,10 +5753,10 @@
             "schema": {
               "type": "string",
               "format": "uuid",
-              "description": "Id do profissional (provisório até o login, BE-AUT-01)."
+              "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token."
             },
             "required": true,
-            "description": "Id do profissional (provisório até o login, BE-AUT-01).",
+            "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token.",
             "name": "x-profissional-id",
             "in": "header"
           }
@@ -4450,10 +5846,10 @@
             "schema": {
               "type": "string",
               "format": "uuid",
-              "description": "Id do profissional (provisório até o login, BE-AUT-01)."
+              "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token."
             },
             "required": true,
-            "description": "Id do profissional (provisório até o login, BE-AUT-01).",
+            "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token.",
             "name": "x-profissional-id",
             "in": "header"
           }
@@ -4531,10 +5927,10 @@
             "schema": {
               "type": "string",
               "format": "uuid",
-              "description": "Id do profissional (provisório até o login, BE-AUT-01)."
+              "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token."
             },
             "required": true,
-            "description": "Id do profissional (provisório até o login, BE-AUT-01).",
+            "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token.",
             "name": "x-profissional-id",
             "in": "header"
           }
@@ -4624,10 +6020,10 @@
             "schema": {
               "type": "string",
               "format": "uuid",
-              "description": "Id do profissional (provisório até o login, BE-AUT-01)."
+              "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token."
             },
             "required": true,
-            "description": "Id do profissional (provisório até o login, BE-AUT-01).",
+            "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token.",
             "name": "x-profissional-id",
             "in": "header"
           }
@@ -4717,10 +6113,10 @@
             "schema": {
               "type": "string",
               "format": "uuid",
-              "description": "Id do profissional (provisório até o login, BE-AUT-01)."
+              "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token."
             },
             "required": true,
-            "description": "Id do profissional (provisório até o login, BE-AUT-01).",
+            "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token.",
             "name": "x-profissional-id",
             "in": "header"
           }
@@ -4794,10 +6190,10 @@
             "schema": {
               "type": "string",
               "format": "uuid",
-              "description": "Id do profissional (provisório até o login, BE-AUT-01)."
+              "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token."
             },
             "required": true,
-            "description": "Id do profissional (provisório até o login, BE-AUT-01).",
+            "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token.",
             "name": "x-profissional-id",
             "in": "header"
           }
@@ -4951,10 +6347,10 @@
             "schema": {
               "type": "string",
               "format": "uuid",
-              "description": "Id do profissional (provisório até o login, BE-AUT-01)."
+              "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token."
             },
             "required": true,
-            "description": "Id do profissional (provisório até o login, BE-AUT-01).",
+            "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token.",
             "name": "x-profissional-id",
             "in": "header"
           }
@@ -5039,10 +6435,10 @@
             "schema": {
               "type": "string",
               "format": "uuid",
-              "description": "Id do profissional (provisório até o login, BE-AUT-01)."
+              "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token."
             },
             "required": true,
-            "description": "Id do profissional (provisório até o login, BE-AUT-01).",
+            "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token.",
             "name": "x-profissional-id",
             "in": "header"
           }
@@ -5120,10 +6516,10 @@
             "schema": {
               "type": "string",
               "format": "uuid",
-              "description": "Id do profissional (provisório até o login, BE-AUT-01)."
+              "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token."
             },
             "required": true,
-            "description": "Id do profissional (provisório até o login, BE-AUT-01).",
+            "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token.",
             "name": "x-profissional-id",
             "in": "header"
           }
@@ -5233,10 +6629,10 @@
             "schema": {
               "type": "string",
               "format": "uuid",
-              "description": "Id do profissional (provisório até o login, BE-AUT-01)."
+              "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token."
             },
             "required": true,
-            "description": "Id do profissional (provisório até o login, BE-AUT-01).",
+            "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token.",
             "name": "x-profissional-id",
             "in": "header"
           }
@@ -5326,10 +6722,10 @@
             "schema": {
               "type": "string",
               "format": "uuid",
-              "description": "Id do profissional (provisório até o login, BE-AUT-01)."
+              "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token."
             },
             "required": true,
-            "description": "Id do profissional (provisório até o login, BE-AUT-01).",
+            "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token.",
             "name": "x-profissional-id",
             "in": "header"
           }
@@ -5429,10 +6825,10 @@
             "schema": {
               "type": "string",
               "format": "uuid",
-              "description": "Id do profissional (provisório até o login, BE-AUT-01)."
+              "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token."
             },
             "required": true,
-            "description": "Id do profissional (provisório até o login, BE-AUT-01).",
+            "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token.",
             "name": "x-profissional-id",
             "in": "header"
           }
@@ -5532,10 +6928,10 @@
             "schema": {
               "type": "string",
               "format": "uuid",
-              "description": "Id do profissional (provisório até o login, BE-AUT-01)."
+              "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token."
             },
             "required": true,
-            "description": "Id do profissional (provisório até o login, BE-AUT-01).",
+            "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token.",
             "name": "x-profissional-id",
             "in": "header"
           }
@@ -5635,10 +7031,10 @@
             "schema": {
               "type": "string",
               "format": "uuid",
-              "description": "Id do profissional (provisório até o login, BE-AUT-01)."
+              "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token."
             },
             "required": true,
-            "description": "Id do profissional (provisório até o login, BE-AUT-01).",
+            "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token.",
             "name": "x-profissional-id",
             "in": "header"
           }
@@ -5718,10 +7114,10 @@
             "schema": {
               "type": "string",
               "format": "uuid",
-              "description": "Id do profissional (provisório até o login, BE-AUT-01)."
+              "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token."
             },
             "required": true,
-            "description": "Id do profissional (provisório até o login, BE-AUT-01).",
+            "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token.",
             "name": "x-profissional-id",
             "in": "header"
           }
@@ -5811,10 +7207,10 @@
             "schema": {
               "type": "string",
               "format": "uuid",
-              "description": "Id do profissional (provisório até o login, BE-AUT-01)."
+              "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token."
             },
             "required": true,
-            "description": "Id do profissional (provisório até o login, BE-AUT-01).",
+            "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token.",
             "name": "x-profissional-id",
             "in": "header"
           }
@@ -6002,10 +7398,10 @@
             "schema": {
               "type": "string",
               "format": "uuid",
-              "description": "Id do profissional (provisório até o login, BE-AUT-01)."
+              "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token."
             },
             "required": true,
-            "description": "Id do profissional (provisório até o login, BE-AUT-01).",
+            "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token.",
             "name": "x-profissional-id",
             "in": "header"
           }
@@ -6109,10 +7505,10 @@
             "schema": {
               "type": "string",
               "format": "uuid",
-              "description": "Id do profissional (provisório até o login, BE-AUT-01)."
+              "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token."
             },
             "required": true,
-            "description": "Id do profissional (provisório até o login, BE-AUT-01).",
+            "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token.",
             "name": "x-profissional-id",
             "in": "header"
           }
@@ -6219,10 +7615,10 @@
             "schema": {
               "type": "string",
               "format": "uuid",
-              "description": "Id do profissional (provisório até o login, BE-AUT-01)."
+              "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token."
             },
             "required": true,
-            "description": "Id do profissional (provisório até o login, BE-AUT-01).",
+            "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token.",
             "name": "x-profissional-id",
             "in": "header"
           }
@@ -6311,10 +7707,10 @@
             "schema": {
               "type": "string",
               "format": "uuid",
-              "description": "Id do profissional (provisório até o login, BE-AUT-01)."
+              "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token."
             },
             "required": true,
-            "description": "Id do profissional (provisório até o login, BE-AUT-01).",
+            "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token.",
             "name": "x-profissional-id",
             "in": "header"
           }
@@ -6414,10 +7810,10 @@
             "schema": {
               "type": "string",
               "format": "uuid",
-              "description": "Id do profissional (provisório até o login, BE-AUT-01)."
+              "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token."
             },
             "required": true,
-            "description": "Id do profissional (provisório até o login, BE-AUT-01).",
+            "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token.",
             "name": "x-profissional-id",
             "in": "header"
           }
@@ -6571,10 +7967,10 @@
             "schema": {
               "type": "string",
               "format": "uuid",
-              "description": "Id do profissional (provisório até o login, BE-AUT-01)."
+              "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token."
             },
             "required": true,
-            "description": "Id do profissional (provisório até o login, BE-AUT-01).",
+            "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token.",
             "name": "x-profissional-id",
             "in": "header"
           }
@@ -6678,10 +8074,10 @@
             "schema": {
               "type": "string",
               "format": "uuid",
-              "description": "Id do profissional (provisório até o login, BE-AUT-01)."
+              "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token."
             },
             "required": true,
-            "description": "Id do profissional (provisório até o login, BE-AUT-01).",
+            "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token.",
             "name": "x-profissional-id",
             "in": "header"
           }
@@ -6768,10 +8164,10 @@
             "schema": {
               "type": "string",
               "format": "uuid",
-              "description": "Id do profissional (provisório até o login, BE-AUT-01)."
+              "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token."
             },
             "required": true,
-            "description": "Id do profissional (provisório até o login, BE-AUT-01).",
+            "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token.",
             "name": "x-profissional-id",
             "in": "header"
           }
@@ -6880,10 +8276,10 @@
             "schema": {
               "type": "string",
               "format": "uuid",
-              "description": "Id do profissional (provisório até o login, BE-AUT-01)."
+              "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token."
             },
             "required": true,
-            "description": "Id do profissional (provisório até o login, BE-AUT-01).",
+            "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token.",
             "name": "x-profissional-id",
             "in": "header"
           }
@@ -6982,10 +8378,10 @@
             "schema": {
               "type": "string",
               "format": "uuid",
-              "description": "Id do profissional (provisório até o login, BE-AUT-01)."
+              "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token."
             },
             "required": true,
-            "description": "Id do profissional (provisório até o login, BE-AUT-01).",
+            "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token.",
             "name": "x-profissional-id",
             "in": "header"
           }
@@ -7154,10 +8550,10 @@
             "schema": {
               "type": "string",
               "format": "uuid",
-              "description": "Id do profissional (provisório até o login, BE-AUT-01)."
+              "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token."
             },
             "required": true,
-            "description": "Id do profissional (provisório até o login, BE-AUT-01).",
+            "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token.",
             "name": "x-profissional-id",
             "in": "header"
           }
@@ -7261,10 +8657,10 @@
             "schema": {
               "type": "string",
               "format": "uuid",
-              "description": "Id do profissional (provisório até o login, BE-AUT-01)."
+              "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token."
             },
             "required": true,
-            "description": "Id do profissional (provisório até o login, BE-AUT-01).",
+            "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token.",
             "name": "x-profissional-id",
             "in": "header"
           }
@@ -7353,10 +8749,10 @@
             "schema": {
               "type": "string",
               "format": "uuid",
-              "description": "Id do profissional (provisório até o login, BE-AUT-01)."
+              "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token."
             },
             "required": true,
-            "description": "Id do profissional (provisório até o login, BE-AUT-01).",
+            "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token.",
             "name": "x-profissional-id",
             "in": "header"
           }
@@ -7461,10 +8857,10 @@
             "schema": {
               "type": "string",
               "format": "uuid",
-              "description": "Id do profissional (provisório até o login, BE-AUT-01)."
+              "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token."
             },
             "required": true,
-            "description": "Id do profissional (provisório até o login, BE-AUT-01).",
+            "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token.",
             "name": "x-profissional-id",
             "in": "header"
           }
@@ -7534,10 +8930,10 @@
             "schema": {
               "type": "string",
               "format": "uuid",
-              "description": "Id do profissional (provisório até o login, BE-AUT-01)."
+              "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token."
             },
             "required": true,
-            "description": "Id do profissional (provisório até o login, BE-AUT-01).",
+            "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token.",
             "name": "x-profissional-id",
             "in": "header"
           }
@@ -7627,10 +9023,10 @@
             "schema": {
               "type": "string",
               "format": "uuid",
-              "description": "Id do profissional (provisório até o login, BE-AUT-01)."
+              "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token."
             },
             "required": true,
-            "description": "Id do profissional (provisório até o login, BE-AUT-01).",
+            "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token.",
             "name": "x-profissional-id",
             "in": "header"
           }
@@ -7721,10 +9117,10 @@
             "schema": {
               "type": "string",
               "format": "uuid",
-              "description": "Id do profissional (provisório até o login, BE-AUT-01)."
+              "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token."
             },
             "required": true,
-            "description": "Id do profissional (provisório até o login, BE-AUT-01).",
+            "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token.",
             "name": "x-profissional-id",
             "in": "header"
           }
@@ -7815,10 +9211,10 @@
             "schema": {
               "type": "string",
               "format": "uuid",
-              "description": "Id do profissional (provisório até o login, BE-AUT-01)."
+              "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token."
             },
             "required": true,
-            "description": "Id do profissional (provisório até o login, BE-AUT-01).",
+            "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token.",
             "name": "x-profissional-id",
             "in": "header"
           }
@@ -7908,10 +9304,10 @@
             "schema": {
               "type": "string",
               "format": "uuid",
-              "description": "Id do profissional (provisório até o login, BE-AUT-01)."
+              "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token."
             },
             "required": true,
-            "description": "Id do profissional (provisório até o login, BE-AUT-01).",
+            "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token.",
             "name": "x-profissional-id",
             "in": "header"
           }
@@ -8001,10 +9397,10 @@
             "schema": {
               "type": "string",
               "format": "uuid",
-              "description": "Id do profissional (provisório até o login, BE-AUT-01)."
+              "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token."
             },
             "required": true,
-            "description": "Id do profissional (provisório até o login, BE-AUT-01).",
+            "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token.",
             "name": "x-profissional-id",
             "in": "header"
           }
@@ -8124,10 +9520,10 @@
             "schema": {
               "type": "string",
               "format": "uuid",
-              "description": "Id do profissional (provisório até o login, BE-AUT-01)."
+              "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token."
             },
             "required": true,
-            "description": "Id do profissional (provisório até o login, BE-AUT-01).",
+            "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token.",
             "name": "x-profissional-id",
             "in": "header"
           }
@@ -8318,10 +9714,10 @@
             "schema": {
               "type": "string",
               "format": "uuid",
-              "description": "Id do profissional (provisório até o login, BE-AUT-01)."
+              "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token."
             },
             "required": true,
-            "description": "Id do profissional (provisório até o login, BE-AUT-01).",
+            "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token.",
             "name": "x-profissional-id",
             "in": "header"
           }
@@ -8448,10 +9844,10 @@
             "schema": {
               "type": "string",
               "format": "uuid",
-              "description": "Id do profissional (provisório até o login, BE-AUT-01)."
+              "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token."
             },
             "required": true,
-            "description": "Id do profissional (provisório até o login, BE-AUT-01).",
+            "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token.",
             "name": "x-profissional-id",
             "in": "header"
           }
@@ -8546,10 +9942,10 @@
             "schema": {
               "type": "string",
               "format": "uuid",
-              "description": "Id do profissional (provisório até o login, BE-AUT-01)."
+              "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token."
             },
             "required": true,
-            "description": "Id do profissional (provisório até o login, BE-AUT-01).",
+            "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token.",
             "name": "x-profissional-id",
             "in": "header"
           }
@@ -8619,10 +10015,10 @@
             "schema": {
               "type": "string",
               "format": "uuid",
-              "description": "Id do profissional (provisório até o login, BE-AUT-01)."
+              "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token."
             },
             "required": true,
-            "description": "Id do profissional (provisório até o login, BE-AUT-01).",
+            "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token.",
             "name": "x-profissional-id",
             "in": "header"
           }
@@ -8712,10 +10108,10 @@
             "schema": {
               "type": "string",
               "format": "uuid",
-              "description": "Id do profissional (provisório até o login, BE-AUT-01)."
+              "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token."
             },
             "required": true,
-            "description": "Id do profissional (provisório até o login, BE-AUT-01).",
+            "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token.",
             "name": "x-profissional-id",
             "in": "header"
           }
@@ -8815,10 +10211,10 @@
             "schema": {
               "type": "string",
               "format": "uuid",
-              "description": "Id do profissional (provisório até o login, BE-AUT-01)."
+              "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token."
             },
             "required": true,
-            "description": "Id do profissional (provisório até o login, BE-AUT-01).",
+            "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token.",
             "name": "x-profissional-id",
             "in": "header"
           }
@@ -8908,10 +10304,10 @@
             "schema": {
               "type": "string",
               "format": "uuid",
-              "description": "Id do profissional (provisório até o login, BE-AUT-01)."
+              "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token."
             },
             "required": true,
-            "description": "Id do profissional (provisório até o login, BE-AUT-01).",
+            "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token.",
             "name": "x-profissional-id",
             "in": "header"
           }
@@ -9001,10 +10397,10 @@
             "schema": {
               "type": "string",
               "format": "uuid",
-              "description": "Id do profissional (provisório até o login, BE-AUT-01)."
+              "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token."
             },
             "required": true,
-            "description": "Id do profissional (provisório até o login, BE-AUT-01).",
+            "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token.",
             "name": "x-profissional-id",
             "in": "header"
           }
@@ -9164,10 +10560,10 @@
             "schema": {
               "type": "string",
               "format": "uuid",
-              "description": "Id do profissional (provisório até o login, BE-AUT-01)."
+              "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token."
             },
             "required": true,
-            "description": "Id do profissional (provisório até o login, BE-AUT-01).",
+            "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token.",
             "name": "x-profissional-id",
             "in": "header"
           }
@@ -9262,10 +10658,10 @@
             "schema": {
               "type": "string",
               "format": "uuid",
-              "description": "Id do profissional (provisório até o login, BE-AUT-01)."
+              "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token."
             },
             "required": true,
-            "description": "Id do profissional (provisório até o login, BE-AUT-01).",
+            "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token.",
             "name": "x-profissional-id",
             "in": "header"
           }
@@ -9447,10 +10843,10 @@
             "schema": {
               "type": "string",
               "format": "uuid",
-              "description": "Id do profissional (provisório até o login, BE-AUT-01)."
+              "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token."
             },
             "required": true,
-            "description": "Id do profissional (provisório até o login, BE-AUT-01).",
+            "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token.",
             "name": "x-profissional-id",
             "in": "header"
           }
@@ -9567,10 +10963,10 @@
             "schema": {
               "type": "string",
               "format": "uuid",
-              "description": "Id do profissional (provisório até o login, BE-AUT-01)."
+              "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token."
             },
             "required": true,
-            "description": "Id do profissional (provisório até o login, BE-AUT-01).",
+            "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token.",
             "name": "x-profissional-id",
             "in": "header"
           }
@@ -9641,10 +11037,10 @@
             "schema": {
               "type": "string",
               "format": "uuid",
-              "description": "Id do profissional (provisório até o login, BE-AUT-01)."
+              "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token."
             },
             "required": true,
-            "description": "Id do profissional (provisório até o login, BE-AUT-01).",
+            "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token.",
             "name": "x-profissional-id",
             "in": "header"
           }
@@ -9789,10 +11185,10 @@
             "schema": {
               "type": "string",
               "format": "uuid",
-              "description": "Id do profissional (provisório até o login, BE-AUT-01)."
+              "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token."
             },
             "required": true,
-            "description": "Id do profissional (provisório até o login, BE-AUT-01).",
+            "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token.",
             "name": "x-profissional-id",
             "in": "header"
           }
@@ -9877,10 +11273,10 @@
             "schema": {
               "type": "string",
               "format": "uuid",
-              "description": "Id do profissional (provisório até o login, BE-AUT-01)."
+              "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token."
             },
             "required": true,
-            "description": "Id do profissional (provisório até o login, BE-AUT-01).",
+            "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token.",
             "name": "x-profissional-id",
             "in": "header"
           }
@@ -9958,10 +11354,10 @@
             "schema": {
               "type": "string",
               "format": "uuid",
-              "description": "Id do profissional (provisório até o login, BE-AUT-01)."
+              "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token."
             },
             "required": true,
-            "description": "Id do profissional (provisório até o login, BE-AUT-01).",
+            "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token.",
             "name": "x-profissional-id",
             "in": "header"
           }
@@ -10059,10 +11455,10 @@
             "schema": {
               "type": "string",
               "format": "uuid",
-              "description": "Id do profissional (provisório até o login, BE-AUT-01)."
+              "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token."
             },
             "required": true,
-            "description": "Id do profissional (provisório até o login, BE-AUT-01).",
+            "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token.",
             "name": "x-profissional-id",
             "in": "header"
           }
@@ -10135,10 +11531,10 @@
             "schema": {
               "type": "string",
               "format": "uuid",
-              "description": "Id do profissional (provisório até o login, BE-AUT-01)."
+              "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token."
             },
             "required": true,
-            "description": "Id do profissional (provisório até o login, BE-AUT-01).",
+            "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token.",
             "name": "x-profissional-id",
             "in": "header"
           }
@@ -10290,10 +11686,10 @@
             "schema": {
               "type": "string",
               "format": "uuid",
-              "description": "Id do profissional (provisório até o login, BE-AUT-01)."
+              "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token."
             },
             "required": true,
-            "description": "Id do profissional (provisório até o login, BE-AUT-01).",
+            "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token.",
             "name": "x-profissional-id",
             "in": "header"
           }
@@ -10388,10 +11784,10 @@
             "schema": {
               "type": "string",
               "format": "uuid",
-              "description": "Id do profissional (provisório até o login, BE-AUT-01)."
+              "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token."
             },
             "required": true,
-            "description": "Id do profissional (provisório até o login, BE-AUT-01).",
+            "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token.",
             "name": "x-profissional-id",
             "in": "header"
           }
@@ -10469,10 +11865,10 @@
             "schema": {
               "type": "string",
               "format": "uuid",
-              "description": "Id do profissional (provisório até o login, BE-AUT-01)."
+              "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token."
             },
             "required": true,
-            "description": "Id do profissional (provisório até o login, BE-AUT-01).",
+            "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token.",
             "name": "x-profissional-id",
             "in": "header"
           }
@@ -10570,10 +11966,10 @@
             "schema": {
               "type": "string",
               "format": "uuid",
-              "description": "Id do profissional (provisório até o login, BE-AUT-01)."
+              "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token."
             },
             "required": true,
-            "description": "Id do profissional (provisório até o login, BE-AUT-01).",
+            "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token.",
             "name": "x-profissional-id",
             "in": "header"
           }
@@ -10646,10 +12042,10 @@
             "schema": {
               "type": "string",
               "format": "uuid",
-              "description": "Id do profissional (provisório até o login, BE-AUT-01)."
+              "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token."
             },
             "required": true,
-            "description": "Id do profissional (provisório até o login, BE-AUT-01).",
+            "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token.",
             "name": "x-profissional-id",
             "in": "header"
           }
@@ -10749,10 +12145,10 @@
             "schema": {
               "type": "string",
               "format": "uuid",
-              "description": "Id do profissional (provisório até o login, BE-AUT-01)."
+              "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token."
             },
             "required": true,
-            "description": "Id do profissional (provisório até o login, BE-AUT-01).",
+            "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token.",
             "name": "x-profissional-id",
             "in": "header"
           }
@@ -10852,10 +12248,10 @@
             "schema": {
               "type": "string",
               "format": "uuid",
-              "description": "Id do profissional (provisório até o login, BE-AUT-01)."
+              "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token."
             },
             "required": true,
-            "description": "Id do profissional (provisório até o login, BE-AUT-01).",
+            "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token.",
             "name": "x-profissional-id",
             "in": "header"
           }
@@ -11019,10 +12415,10 @@
             "schema": {
               "type": "string",
               "format": "uuid",
-              "description": "Id do profissional (provisório até o login, BE-AUT-01)."
+              "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token."
             },
             "required": true,
-            "description": "Id do profissional (provisório até o login, BE-AUT-01).",
+            "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token.",
             "name": "x-profissional-id",
             "in": "header"
           }
@@ -11114,10 +12510,10 @@
             "schema": {
               "type": "string",
               "format": "uuid",
-              "description": "Id do profissional (provisório até o login, BE-AUT-01)."
+              "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token."
             },
             "required": true,
-            "description": "Id do profissional (provisório até o login, BE-AUT-01).",
+            "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token.",
             "name": "x-profissional-id",
             "in": "header"
           }
@@ -11197,10 +12593,10 @@
             "schema": {
               "type": "string",
               "format": "uuid",
-              "description": "Id do profissional (provisório até o login, BE-AUT-01)."
+              "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token."
             },
             "required": true,
-            "description": "Id do profissional (provisório até o login, BE-AUT-01).",
+            "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token.",
             "name": "x-profissional-id",
             "in": "header"
           }
@@ -11366,10 +12762,10 @@
             "schema": {
               "type": "string",
               "format": "uuid",
-              "description": "Id do profissional (provisório até o login, BE-AUT-01)."
+              "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token."
             },
             "required": true,
-            "description": "Id do profissional (provisório até o login, BE-AUT-01).",
+            "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token.",
             "name": "x-profissional-id",
             "in": "header"
           }
@@ -11464,10 +12860,10 @@
             "schema": {
               "type": "string",
               "format": "uuid",
-              "description": "Id do profissional (provisório até o login, BE-AUT-01)."
+              "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token."
             },
             "required": true,
-            "description": "Id do profissional (provisório até o login, BE-AUT-01).",
+            "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token.",
             "name": "x-profissional-id",
             "in": "header"
           }
@@ -11547,10 +12943,10 @@
             "schema": {
               "type": "string",
               "format": "uuid",
-              "description": "Id do profissional (provisório até o login, BE-AUT-01)."
+              "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token."
             },
             "required": true,
-            "description": "Id do profissional (provisório até o login, BE-AUT-01).",
+            "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token.",
             "name": "x-profissional-id",
             "in": "header"
           }
@@ -11628,10 +13024,10 @@
             "schema": {
               "type": "string",
               "format": "uuid",
-              "description": "Id do profissional (provisório até o login, BE-AUT-01)."
+              "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token."
             },
             "required": true,
-            "description": "Id do profissional (provisório até o login, BE-AUT-01).",
+            "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token.",
             "name": "x-profissional-id",
             "in": "header"
           }
@@ -11729,10 +13125,10 @@
             "schema": {
               "type": "string",
               "format": "uuid",
-              "description": "Id do profissional (provisório até o login, BE-AUT-01)."
+              "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token."
             },
             "required": true,
-            "description": "Id do profissional (provisório até o login, BE-AUT-01).",
+            "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token.",
             "name": "x-profissional-id",
             "in": "header"
           }
@@ -11783,6 +13179,741 @@
           },
           "500": {
             "description": "Erro interno.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/alunos/{alunoId}/dispositivos-push": {
+      "post": {
+        "tags": [
+          "Notificações"
+        ],
+        "summary": "Registrar aparelho para push",
+        "description": "Guarda o token da Expo do celular do aluno. Pode ser chamada sempre que o app abrir: o mesmo token não duplica e passa a ser do último aluno que entrou no aparelho. 409 ALUNO_INATIVO ou ALUNO_SEM_ACESSO (o aluno ainda não ativou a conta pelo convite).",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "alunoId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token."
+            },
+            "required": true,
+            "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token.",
+            "name": "x-profissional-id",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegistrarDispositivoPush"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Aparelho registrado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DispositivoPush"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requisição inválida (validação, JSON malformado).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recurso não encontrado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflito.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erro interno.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/alunos/{alunoId}/dispositivos-push/{dispositivoId}": {
+      "delete": {
+        "tags": [
+          "Notificações"
+        ],
+        "summary": "Remover aparelho do push",
+        "description": "O aparelho deixa de receber notificações. Chame ao sair do app.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "alunoId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "dispositivoId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token."
+            },
+            "required": true,
+            "description": "Id do profissional (\"profissionalId\" na resposta do cadastro e do login). Com token de acesso, vale o do token.",
+            "name": "x-profissional-id",
+            "in": "header"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Aparelho removido."
+          },
+          "400": {
+            "description": "Requisição inválida (validação, JSON malformado).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recurso não encontrado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erro interno.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/privacidade/termos": {
+      "get": {
+        "tags": [
+          "Privacidade (LGPD)"
+        ],
+        "summary": "Ler os termos de consentimento",
+        "description": "Textos em vigor, prontos para a tela: um para dados de saúde e outro para fotos. Mostre cada um com o próprio checkbox, desmarcado. Não precisa de login.",
+        "responses": {
+          "200": {
+            "description": "Termos em vigor.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/TermoConsentimento"
+                      }
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erro interno.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/alunos/{alunoId}/consentimentos": {
+      "get": {
+        "tags": [
+          "Privacidade (LGPD)"
+        ],
+        "summary": "Ver consentimentos do aluno",
+        "description": "Situação de cada termo e histórico de aceites. O aluno vê os seus; o profissional, os dos alunos dele. Exige o token de acesso do login (no Swagger, botão Authorize); X-Profissional-Id não vale aqui.",
+        "security": [
+          {
+            "tokenDeAcesso": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "alunoId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Consentimentos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsentimentosAluno"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requisição inválida (validação, JSON malformado).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recurso não encontrado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erro interno.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Privacidade (LGPD)"
+        ],
+        "summary": "Aceitar termo",
+        "description": "Registra versão do termo, data, hora e IP. Um termo por chamada. 403 SOMENTE_ALUNO (o profissional não aceita pelo aluno); 403 RESPONSAVEL_NECESSARIO (menor de 18 anos); 409 TERMO_DESATUALIZADO (busque os termos de novo); 409 CONSENTIMENTO_JA_ATIVO; 409 ALUNO_INATIVO; 409 DADOS_JA_EXCLUIDOS. Exige o token de acesso do login (no Swagger, botão Authorize); X-Profissional-Id não vale aqui.",
+        "security": [
+          {
+            "tokenDeAcesso": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "alunoId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AceitarTermo"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Aceite registrado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Consentimento"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requisição inválida (validação, JSON malformado).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sem permissão.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recurso não encontrado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflito.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erro interno.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/alunos/{alunoId}/consentimentos/{tipo}/revogar": {
+      "post": {
+        "tags": [
+          "Privacidade (LGPD)"
+        ],
+        "summary": "Retirar aceite",
+        "description": "O aceite fica no histórico, com a data em que foi retirado. 403 SOMENTE_ALUNO; 403 RESPONSAVEL_NECESSARIO; 409 CONSENTIMENTO_NAO_ATIVO; 409 DADOS_JA_EXCLUIDOS. Exige o token de acesso do login (no Swagger, botão Authorize); X-Profissional-Id não vale aqui.",
+        "security": [
+          {
+            "tokenDeAcesso": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "alunoId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "saude",
+                "fotos"
+              ]
+            },
+            "required": true,
+            "name": "tipo",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Aceite retirado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Consentimento"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requisição inválida (validação, JSON malformado).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sem permissão.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recurso não encontrado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflito.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erro interno.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/alunos/{alunoId}/dados/exportar": {
+      "post": {
+        "tags": [
+          "Privacidade (LGPD)"
+        ],
+        "summary": "Exportar dados do aluno",
+        "description": "Cópia dos dados do aluno, em JSON. O pedido fica registrado. Os links das fotos valem poucos minutos: baixe logo. O profissional usa esta rota para atender um pedido do aluno ou do responsável. 409 DADOS_JA_EXCLUIDOS; 503 STORAGE_NAO_CONFIGURADO / STORAGE_INDISPONIVEL (só se houver fotos). Exige o token de acesso do login (no Swagger, botão Authorize); X-Profissional-Id não vale aqui.",
+        "security": [
+          {
+            "tokenDeAcesso": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "alunoId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Dados do aluno.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportacaoDados"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requisição inválida (validação, JSON malformado).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recurso não encontrado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflito.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erro interno.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Serviço externo indisponível ou não configurado (ex.: storage de fotos).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/alunos/{alunoId}/dados/excluir": {
+      "post": {
+        "tags": [
+          "Privacidade (LGPD)"
+        ],
+        "summary": "Excluir dados do aluno (não tem volta)",
+        "description": "Apaga questionários, medidas, fotos, treinos e planos, encerra o login e anonimiza o cadastro. Ficam só os aceites e o registro dos pedidos, como prova. O aluno maior de idade exclui os próprios dados; o profissional usa esta rota para atender um pedido do aluno ou do responsável. 403 RESPONSAVEL_NECESSARIO (o aluno menor não exclui sozinho); 409 DADOS_JA_EXCLUIDOS; 409 EXCLUSAO_INTERROMPIDA (tente de novo); 503 STORAGE_NAO_CONFIGURADO / STORAGE_INDISPONIVEL (só se houver fotos). Exige o token de acesso do login (no Swagger, botão Authorize); X-Profissional-Id não vale aqui.",
+        "security": [
+          {
+            "tokenDeAcesso": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "alunoId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExcluirDados"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Dados excluídos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExclusaoDados"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Requisição inválida (validação, JSON malformado).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sem permissão.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recurso não encontrado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflito.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erro interno.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Serviço externo indisponível ou não configurado (ex.: storage de fotos).",
             "content": {
               "application/json": {
                 "schema": {

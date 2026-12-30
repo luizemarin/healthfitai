@@ -11,6 +11,9 @@ export interface Session {
 
 type Listener = () => void;
 
+/** Por que a sessão acabou: a pessoa saiu ou não deu para renovar (a tela de login avisa). */
+export type SessionEndReason = 'logout' | 'expired';
+
 const STORAGE_KEY = 'healthfitai.session';
 
 function isSession(value: unknown): value is Session {
@@ -46,6 +49,7 @@ function persist(session: Session | null): void {
 }
 
 let current: Session | null = load();
+let endReason: SessionEndReason | null = null;
 const listeners = new Set<Listener>();
 
 function update(session: Session | null): void {
@@ -61,13 +65,18 @@ export const sessionStore = {
 
   /** Inicia ou renova a sessão (login, refresh). */
   set: (session: Session): void => {
+    endReason = null;
     update(session);
   },
 
-  /** Encerra a sessão (logout, refresh falhou). */
-  clear: (): void => {
+  /** Encerra a sessão. Padrão 'expired' (refresh falhou); o botão Sair passa 'logout'. */
+  clear: (reason: SessionEndReason = 'expired'): void => {
+    endReason = reason;
     update(null);
   },
+
+  /** Motivo do último encerramento nesta aba (null = não houve ou já entrou de novo). */
+  endReason: (): SessionEndReason | null => endReason,
 
   /** Retorna a função para cancelar a inscrição (formato do useSyncExternalStore). */
   subscribe: (listener: Listener): (() => void) => {

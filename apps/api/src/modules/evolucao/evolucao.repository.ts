@@ -6,10 +6,7 @@ import type { ModeloQuestionario, Pergunta } from '../questionarios/questionario
  * O service agrupa as leituras em séries; o repositório só entrega os valores
  * do aluno no período.
  *
- * Hoje a implementação é em memória (lê os repositórios de medidas, respostas
- * e questionários). Com o Prisma vira SQL direto nas tabelas registros_peso,
- * registros_medida, submissoes + respostas + perguntas — o mesmo SQL que a IA
- * vai usar depois (BE-IA-07).
+ * A implementação no PostgreSQL fica em evolucao.prisma-repository.ts.
  *
  * O service confere antes que o aluno é do profissional.
  */

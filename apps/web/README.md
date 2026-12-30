@@ -1,6 +1,6 @@
 # @healthfitai/web — Painel do profissional
 
-React + TypeScript (Vite) + Tailwind 3.4. Base do painel: roteamento, client de API tipado e sessão (FE-SET-01); design system e tokens (FE-SET-02); responsividade (FE-SET-03); estados vazio, carregando e erro (FE-SET-04).
+React + TypeScript (Vite) + Tailwind 3.4. Base do painel: roteamento, client de API tipado e sessão (FE-SET-01); design system e tokens (FE-SET-02); responsividade (FE-SET-03); estados vazio, carregando e erro (FE-SET-04); login, logout e proteção de rotas (FE-AUT-01).
 
 ## Rodando
 
@@ -21,13 +21,14 @@ src/
   main.tsx                 sobe o React com o roteador
   config.ts                variáveis de ambiente (VITE_API_URL)
   styles.css               Tailwind + estilos base e classes próprias (hf-button, hf-container…)
-  routes/                  mapa de rotas (router.tsx), layout e páginas
+  routes/                  mapa de rotas (router.tsx), layouts, guard (RequireAuth) e páginas
   components/
     layout/                AppShell responsivo, aviso de tema e error boundary do app
     states/                LoadingState, EmptyState, ErrorState, AsyncContent e useAsync
     feedback/              avisos (toast) e diálogo de confirmação
     form/                  Field: label com * de obrigatório, dica e erro do campo
   features/
+    auth/                  login, botão Sair e chamadas de autenticação (FE-AUT-01)
     alunos/                lista, cadastro/edição, ficha por abas e convite (FE-ALU-01..04)
     questionarios/         modelos, construtor de perguntas e anamnese respondida (FE-QST-01..03)
     avaliacoes/            preenchimento e histórico das avaliações físico-posturais (FE-AVA-01..02)
@@ -68,13 +69,35 @@ const alunos = await unwrap(api.GET('/students', { params: { query: { page: 1 } 
 - `api` envia `Authorization: Bearer <accessToken>` em toda chamada.
 - Recebeu 401: renova a sessão **uma vez** (mesmo com várias chamadas ao mesmo tempo) e repete a chamada.
   Se não conseguir renovar, encerra a sessão — as telas reagem via `useSession()`.
-- A rota de refresh chega com a autenticação (BE-AUT-03 / FE-AUT-01), registrada assim:
+- A renovação usa `POST /auth/refresh` (BE-AUT-03), registrada em `main.tsx`:
+  `setRefreshSession(authApi.renovar)`.
+- `sessionStore.clear()` encerra por "sessão expirou" (padrão); o botão Sair usa `clear('logout')`.
+  A tela de login lê `sessionStore.endReason()` para avisar quando a sessão expirou.
 
-```ts
-setRefreshSession(async (refreshToken) =>
-  unwrap(publicApi.POST('/auth/refresh', { body: { refreshToken } })),
-);
-```
+## Login, logout e proteção de rotas (FE-AUT-01)
+
+| Rota     | Tela                                                           |
+| -------- | -------------------------------------------------------------- |
+| `/login` | Entrar com e-mail e senha (sem menu; já logado, vai ao painel) |
+| demais   | Protegidas pelo `RequireAuth`: sem sessão, vão para `/login`   |
+
+- Chamadas à API só em `features/auth/auth-api.ts` (BE-AUT-01 login, BE-AUT-03 refresh e logout).
+- **Proteção de rotas:** sem sessão, `RequireAuth` manda para `/login` guardando a tela pedida;
+  depois de entrar, volta para ela. Vale também com a tela aberta: Sair ou refresh recusado
+  apagam a sessão e a tela vai para o login.
+- **Login:** validação em `login-validacao.ts`, com as **mesmas regras do back**
+  (`loginBodySchema` em `apps/api/src/modules/auth/auth.schemas.ts`). Mudou lá? Ajuste aqui.
+  E-mail ou senha errados (401 `CREDENCIAIS_INVALIDAS`) e acesso desativado (403 `USUARIO_INATIVO`)
+  mostram a mensagem do back no aviso; sem conexão e servidor fora usam o texto padrão.
+- O painel é do profissional: se quem entrar for aluno, a sessão aberta é encerrada e o aviso
+  diz que alunos acessam pelo app.
+- **Sessão expirada:** se o refresh for recusado, a pessoa volta ao login com o aviso
+  "Sua sessão expirou. Entre novamente para continuar."
+- **Sair** (cabeçalho): encerra a sessão no back (`POST /auth/logout`) e apaga os tokens. Sem conexão,
+  sai mesmo assim (os tokens são apagados aqui e a sessão vence sozinha no servidor).
+- **Recuperação de senha:** depende do back (BE-AUT-04, ainda a fazer). Entra quando a rota existir.
+- Se as cores não carregarem, o login também mostra o aviso geral (ThemeNotice) e segue legível.
+- Os dados das telas são do profissional que entrou: a API lê o id do token de acesso.
 
 ## Design system (FE-SET-02) — Tailwind
 
@@ -190,8 +213,8 @@ Para conferir visual e responsividade sem a API: `npm run dev:web` e abra
 | `/alunos/:id/editar` | Edição                                                                     |
 
 - Chamadas à API só em `features/alunos/alunos-api.ts`.
-- **Provisório até o login (FE-AUT-01):** a API identifica o profissional pelo header
-  `X-Profissional-Id`, preenchido com `VITE_PROFISSIONAL_ID` (ver `.env.example`).
+- **Provisório até a autorização no back (BE-AUT-05):** o painel ainda envia o header
+  `X-Profissional-Id` (`VITE_PROFISSIONAL_ID`), mas a API usa o profissional do token de acesso.
 - Validação do formulário em `aluno-validacao.ts`, com as **mesmas regras do back**
   (`apps/api/src/modules/alunos/alunos.schemas.ts`). Mudou lá? Ajuste aqui.
 - O link do convite só existe na resposta de gerar/reenviar: aparece uma vez para copiar.

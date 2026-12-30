@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { NavLink } from 'react-router';
 
 import { ThemeNotice } from './theme-notice';
+import { SairButton } from '../../features/auth/sair-button';
 
 import type { ReactElement, ReactNode } from 'react';
 
@@ -68,6 +69,7 @@ export function AppShell({ children }: AppShellProps): ReactElement {
           </svg>
         </button>
         <span className="font-heading text-lg font-bold">HealthFitAI</span>
+        <SairButton />
       </header>
 
       <div className="flex-1 lg:grid lg:grid-cols-[theme(spacing.sidebar)_minmax(0,1fr)]">

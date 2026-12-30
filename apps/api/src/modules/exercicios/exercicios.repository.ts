@@ -2,8 +2,8 @@ import type { SortOrder } from '../../shared/http/pagination';
 
 /**
  * Contrato de acesso a dados da biblioteca de exercícios (DB-022). O service só
- * conhece esta interface; hoje a implementação é em memória e, com o Prisma,
- * entra a implementação com banco sem mexer no service.
+ * conhece esta interface; a implementação no PostgreSQL fica em
+ * exercicios.prisma-repository.ts.
  *
  * Toda operação recebe o profissionalId: exercício de outro profissional
  * = "não encontrado". Excluídos (ativo = false) também não aparecem: buscar,

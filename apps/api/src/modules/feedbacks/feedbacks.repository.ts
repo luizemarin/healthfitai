@@ -3,10 +3,8 @@ import type { SortOrder } from '../../shared/http/pagination';
 
 /**
  * Contrato de acesso a dados dos feedbacks. O service só conhece esta
- * interface; hoje a implementação é em memória e, com as tabelas
- * feedback_agendamentos (DB-011), feedback_envios (DB-012) e
- * feedback_comentarios (DB-013), entra a implementação com Prisma sem mexer
- * no service.
+ * interface; a implementação no PostgreSQL fica em
+ * feedbacks.prisma-repository.ts.
  *
  * Toda leitura feita pelo profissional recebe o alunoId: registro de outro
  * aluno = "não encontrado". (Quem garante que o aluno é do profissional é o

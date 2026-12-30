@@ -2,8 +2,8 @@ import type { SortOrder } from '../../shared/http/pagination';
 
 /**
  * Contrato de acesso a dados de treinos (DB-023) e execuções (DB-024). O service
- * só conhece esta interface; hoje a implementação é em memória e, com o Prisma,
- * entra a implementação com banco sem mexer no service.
+ * só conhece esta interface; a implementação no PostgreSQL fica em
+ * treinos.prisma-repository.ts.
  *
  * As tabelas não têm profissional_id: o dono é o profissional do ALUNO. Por isso
  * o service confere o aluno (AlunosRepository) antes de devolver qualquer coisa;

@@ -4,6 +4,12 @@
 // o PG 13, sem extensão). Cada tabela usará:
 //   id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
 
+/// Client tipado usado pela API (src/shared/db/prisma.ts). Não é versionado.
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
 datasource db {
   provider = "postgresql"
 }
@@ -29,11 +35,13 @@ enum TipoModelo {
 
 /// Tipo de pergunta. "numero" e "escala" podem aparecer no gráfico de evolução.
 enum TipoPergunta {
-  texto
+  texto_curto
+  texto_longo
   numero
   escala
   escolha_unica
   multipla_escolha
+  sim_nao
   data
 
   @@map("tipo_pergunta")
@@ -77,15 +85,17 @@ model Usuario {
   criadoEm  DateTime @default(now()) @map("criado_em") @db.Timestamptz(3)
 
   /// Lado inverso do 1:1 com Profissional (DB-003). Não cria coluna aqui.
-  profissional Profissional?
+  profissional     Profissional?
   /// Lado inverso do 1:1 com Aluno (DB-004). Não cria coluna aqui.
-  aluno        Aluno?
+  aluno            Aluno?
   /// Lado inverso do 1:N com Sessao (DB-006). Não cria coluna aqui.
-  sessoes      Sessao[]
+  sessoes          Sessao[]
   /// Lado inverso do 1:N com Notificacao (DB-020). Não cria coluna aqui.
-  notificacoes Notificacao[]
+  notificacoes     Notificacao[]
+  /// Lado inverso do 1:N com DispositivoPush (BE-NOT-02). Não cria coluna aqui.
+  dispositivosPush DispositivoPush[]
   /// Lado inverso do 1:N com IntegracaoExterna (DB-026). Não cria coluna aqui.
-  integracoes  IntegracaoExterna[]
+  integracoes      IntegracaoExterna[]
 
   @@index([papel])
   @@map("usuarios")
@@ -282,7 +292,10 @@ model Pergunta {
   tipo           TipoPergunta
   /// Só em escolha_unica/multipla_escolha: lista de textos, ex.: ["Sim","Não"].
   opcoes         Json?
-  /// Posição no formulário (1, 2, 3...). Única dentro do modelo.
+  /// BE-QST-04 · Versão do modelo a que a pergunta pertence. Editar as perguntas
+  /// grava a lista nova com a versão seguinte; as antigas nunca mudam.
+  versao         Int          @default(1)
+  /// Posição no formulário (1, 2, 3...). Única dentro da versão.
   ordem          Int
   obrigatoria    Boolean      @default(false)
   /// Entra no gráfico de evolução. Só para numero e escala.
@@ -299,8 +312,8 @@ model Pergunta {
   /// Lado inverso do 1:N com Resposta (DB-010). Não cria coluna aqui.
   respostas Resposta[]
 
-  /// Uma posição por modelo (também serve à FK e já ordena as perguntas).
-  @@unique([modeloId, ordem])
+  /// Uma posição por versão do modelo (também serve à FK e já ordena as perguntas).
+  @@unique([modeloId, versao, ordem])
   @@map("perguntas")
 }
 
@@ -348,18 +361,19 @@ model Submissao {
 // ─── DB-010 · Respostas: respostas ──────────────────────────────────────────
 
 /// Resposta de uma pergunta dentro de uma submissão. Exatamente uma coluna
-/// de valor é preenchida (CHECK): texto/data -> valorTexto; numero/escala ->
-/// valorNumero; escolhas -> valorJson (lista).
+/// de valor é preenchida (CHECK): textos/data -> valorTexto; numero/escala ->
+/// valorNumero; escolhas -> valorJson (lista); sim_nao -> valorBooleano.
 model Resposta {
-  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  submissaoId  String   @map("submissao_id") @db.Uuid
-  perguntaId   String   @map("pergunta_id") @db.Uuid
-  valorTexto   String?  @map("valor_texto")
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  submissaoId   String   @map("submissao_id") @db.Uuid
+  perguntaId    String   @map("pergunta_id") @db.Uuid
+  valorTexto    String?  @map("valor_texto")
   /// Mesmo formato de min/max das perguntas. Lido pelo gráfico de evolução.
-  valorNumero  Decimal? @map("valor_numero") @db.Decimal(10, 2)
-  valorJson    Json?    @map("valor_json")
-  criadoEm     DateTime @default(now()) @map("criado_em") @db.Timestamptz(3)
-  atualizadoEm DateTime @default(now()) @updatedAt @map("atualizado_em") @db.Timestamptz(3)
+  valorNumero   Decimal? @map("valor_numero") @db.Decimal(10, 2)
+  valorJson     Json?    @map("valor_json")
+  valorBooleano Boolean? @map("valor_booleano")
+  criadoEm      DateTime @default(now()) @map("criado_em") @db.Timestamptz(3)
+  atualizadoEm  DateTime @default(now()) @updatedAt @map("atualizado_em") @db.Timestamptz(3)
 
   /// Cascade: a resposta é parte da submissão (descartar rascunho leva junto).
   submissao Submissao @relation(fields: [submissaoId], references: [id], onDelete: Cascade)
@@ -768,31 +782,57 @@ enum StatusNotificacao {
 /// convites vão para quem ainda não tem conta; o endereço fica em destino.
 /// payload: só o que o template precisa, nunca dado de saúde (LG-SEG-02).
 model Notificacao {
-  id           String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id           String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// Nulo = destinatário ainda sem conta (convite do aluno ou do responsável).
-  usuarioId    String?            @map("usuario_id") @db.Uuid
+  usuarioId    String?           @map("usuario_id") @db.Uuid
   canal        CanalNotificacao
   /// E-mail ou token de push. Não vazio (CHECK).
-  destino      String             @db.VarChar(254)
+  destino      String            @db.VarChar(254)
   /// Ex.: "convite_aluno". Não vazio (CHECK).
-  template     String             @db.VarChar(60)
+  template     String            @db.VarChar(60)
   /// Sempre um objeto JSON (CHECK).
-  payload      Json               @default("{}")
-  status       StatusNotificacao  @default(pendente)
+  payload      Json              @default("{}")
+  status       StatusNotificacao @default(pendente)
   /// Quantas vezes o worker tentou enviar. >= 0 (CHECK).
-  tentativas   Int                @default(0)
+  tentativas   Int               @default(0)
   /// Não sai antes desta data (envio futuro e espera entre tentativas).
-  agendadaPara DateTime           @default(now()) @map("agendada_para") @db.Timestamptz(3)
-  criadoEm     DateTime           @default(now()) @map("criado_em") @db.Timestamptz(3)
-  atualizadoEm DateTime           @default(now()) @updatedAt @map("atualizado_em") @db.Timestamptz(3)
+  agendadaPara DateTime          @default(now()) @map("agendada_para") @db.Timestamptz(3)
+  criadoEm     DateTime          @default(now()) @map("criado_em") @db.Timestamptz(3)
+  /// BE-NOT-01 · Quando o provedor (Resend ou Expo) aceitou a mensagem.
+  enviadaEm    DateTime?         @map("enviada_em") @db.Timestamptz(3)
+  /// Id da mensagem no provedor, para localizar no painel dele.
+  provedorId   String?           @map("provedor_id") @db.VarChar(120)
+  /// Motivo da última falha. Nulo = nunca falhou.
+  ultimoErro   String?           @map("ultimo_erro") @db.VarChar(500)
+  /// BE-NOT-02 · Só push: quando a Expo confirmou o resultado da entrega.
+  reciboEm     DateTime?         @map("recibo_em") @db.Timestamptz(3)
+  atualizadoEm DateTime          @default(now()) @updatedAt @map("atualizado_em") @db.Timestamptz(3)
 
   usuario Usuario? @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
 
   /// Worker: "pendentes que já venceram".
   @@index([status, agendadaPara])
+  /// Worker: "enviadas nas últimas horas" (recibos de push).
+  @@index([status, enviadaEm])
   /// Serve à FK de usuarioId.
   @@index([usuarioId])
   @@map("notificacoes")
+}
+
+/// BE-NOT-02 · Celular em que o usuário recebe push. Apagado ao sair do app ou
+/// quando a Expo avisa que o app foi desinstalado.
+model DispositivoPush {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  usuarioId    String   @map("usuario_id") @db.Uuid
+  /// ExponentPushToken[...]. Único: um aparelho é só do último usuário que entrou nele.
+  token        String   @unique @db.VarChar(200)
+  criadoEm     DateTime @default(now()) @map("criado_em") @db.Timestamptz(3)
+  atualizadoEm DateTime @default(now()) @updatedAt @map("atualizado_em") @db.Timestamptz(3)
+
+  usuario Usuario @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+
+  @@index([usuarioId])
+  @@map("dispositivos_push")
 }
 
 // ─── DB-022 · Fase 2+ (rascunho): exercícios ────────────────────────────────

@@ -4,16 +4,15 @@ import type { Sexo } from '../alunos/alunos.repository';
 
 /**
  * Contrato de acesso a dados do motor de questionários. O service só conhece
- * esta interface; hoje a implementação é em memória e, com as tabelas
- * modelos_questionario / versões / perguntas, entra a implementação com Prisma
- * sem mexer no service.
+ * esta interface; a implementação no PostgreSQL fica em
+ * questionarios.prisma-repository.ts.
  *
  * Visibilidade: o profissional enxerga os modelos dele + os modelos padrão do
  * sistema (profissionalId null). Alterar, só os dele.
  *
  * BE-QST-04 · Versionamento: as perguntas pertencem a uma VERSÃO do modelo, e
  * uma versão nunca é alterada. Editar as perguntas cria a versão seguinte; as
- * respostas (BE-RSP) guardam o id da versão respondida, então o histórico fica
+ * respostas (BE-RSP) guardam o número da versão respondida, então o histórico fica
  * intacto mesmo depois de o modelo mudar.
  */
 
@@ -42,7 +41,6 @@ export type NovaPergunta = Omit<Pergunta, 'id'>;
 
 /** Foto imutável das perguntas de um modelo num momento (BE-QST-04). */
 export interface VersaoModelo {
-  id: string;
   modeloId: string;
   /** 1, 2, 3... dentro do modelo. */
   numero: number;

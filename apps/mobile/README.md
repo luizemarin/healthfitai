@@ -15,6 +15,9 @@ Em dev o app chama a API no **mesmo IP da máquina que roda o Expo**, porta 3333
 simulador, no emulador e no celular na mesma rede Wi-Fi, sem configurar nada. Para apontar para
 outro servidor, copie `.env.example` para `.env` e preencha `EXPO_PUBLIC_API_URL`.
 
+No Expo Go tudo funciona, menos as notificações push, que exigem um build do app (ver
+[Notificações push](#notificações-push-mb-not-01)).
+
 ## Estrutura
 
 ```
@@ -22,7 +25,9 @@ src/
   app/                     telas (expo-router: cada arquivo é uma rota)
     _layout.tsx            moldura: fontes, splash, sessão, guard de login, ErrorBoundary
     login.tsx              login do aluno (só abre sem sessão)
+    convite.tsx            ativação pelo link de convite: cria a senha (MB-AUT-01)
     index.tsx              área do aluno (só abre com sessão) + Sair
+    consentimento.tsx      termos LGPD de saúde e fotos (MB-CON-01)
     anamnese.tsx           preenchimento da anamnese com autosave (MB-ANA-01/02)
     feedbacks/
       index.tsx            lista de feedbacks por status (MB-FBK-01)
@@ -47,6 +52,12 @@ src/
     valores.ts             valor da tela ↔ valor da API (ex.: "72,5" → 72.5, DD/MM/AAAA → AAAA-MM-DD)
     erros.ts               mensagem para o aluno e erro do back → pergunta certa
     rascunho-local.ts      cópia do rascunho no aparelho (expo-file-system)
+  consentimento/
+    consentimento-api.ts   termos em vigor, situação do aluno e aceite
+    use-pedir-consentimento.ts  abre a tela ao entrar, se faltar decidir algum termo
+    use-consentimento.ts   regra da tela: carregar, marcar, enviar os aceites
+    decisao-local.ts       versões já decididas neste aparelho (para não repetir a pergunta)
+    consentimento-formato.ts    termos pendentes, códigos do back e mensagem padrão
   anamnese/
     anamnese-api.ts        abre a anamnese (modelo pelo sexo do aluno)
     use-anamnese.ts        o que é próprio da anamnese (nome, arquivo do rascunho, mensagens)
@@ -86,10 +97,19 @@ src/
     use-evolucao-treino.ts frequência e progressão de carga (recarrega ao voltar à tela)
     frequencia-semanal.tsx barras de treinos por semana
     treinos-formato.ts     mensagens para o aluno, MM:SS, prescrição e leitura das repetições, "N treinos"
+  notificacoes/
+    notificacoes-api.ts    registrar e remover o aparelho que recebe push
+    use-notificacoes.ts    registra ao entrar/abrir o app; toque na notificação abre o feedback
+    token-push.ts          canal do Android, permissão e token da Expo
+    aparelho-local.ts      id do aparelho na API (para remover ao sair)
+    remover-aparelho.ts    ao sair, o aparelho deixa de receber
   utils/
     datas.ts               DD/MM/AAAA e HH:MM montados à mão (iguais no iOS e no Android)
   auth/
-    auth.ts                signIn, signOut, refreshSession (rotas /auth/*)
+    auth.ts                signIn, signOut, refreshSession, validar/ativar convite (rotas /auth/*)
+    login-formato.ts       validação do login (regras do back) e mensagens para o aluno
+    use-convite.ts         regra da ativação: validar o link, criar a senha
+    convite-formato.ts     token do link, regras da senha nova (do back) e mensagens
   session/
     session-store.ts       tokens em memória + armazenamento seguro (expo-secure-store)
     use-session.ts         hook: sessão atual para as telas
@@ -102,7 +122,7 @@ src/
     global.css             entrada do NativeWind
     fonts.ts               arquivos das fontes (Space Grotesk e Inter)
   api/
-    client.ts              `api` (com token e refresh), `publicApi` + `unwrap`
+    client.ts              `api` (com token e refresh), `publicApi`, `unwrap` e setRefreshSession
     api-error.ts           ApiError: formato único de erro para as telas
     generated/schema.ts    tipos gerados do OpenAPI — não editar à mão
 ```
@@ -171,23 +191,127 @@ const feedbacks = await unwrap(api.GET('/feedbacks'));
 
 ## Login e sessão (MB-AUT-02)
 
+Rotas da API usadas (só em `auth/auth.ts`, tipadas pelo OpenAPI):
+
+| Rota                 | Requisito | Corpo              | Resposta                                     |
+| -------------------- | --------- | ------------------ | -------------------------------------------- |
+| `POST /auth/login`   | BE-AUT-01 | `{ email, senha }` | `Sessao` (tokens + usuário)                  |
+| `POST /auth/refresh` | BE-AUT-03 | `{ refreshToken }` | `Sessao` (par novo; o antigo deixa de valer) |
+| `POST /auth/logout`  | BE-AUT-03 | `{ refreshToken }` | 204                                          |
+
 - **Tokens no armazenamento seguro**: `expo-secure-store` (Keychain no iOS, Keystore no Android).
-  Nunca em AsyncStorage. Ao abrir o app, a sessão salva é carregada antes de esconder a splash.
+  Nunca em AsyncStorage. Do login só os dois tokens são guardados. Ao abrir o app, a sessão salva é
+  carregada antes de esconder a splash. As gravações vão em fila: um "Sair" logo depois de entrar
+  nunca é desfeito pela gravação anterior.
 - **Guard**: o `_layout` usa `Stack.Protected`. Com sessão, só as telas do aluno; sem sessão, só o
-  login. Nenhuma tela precisa checar login nem navegar depois de entrar/sair.
+  login e a ativação pelo convite. Nenhuma tela precisa checar login nem navegar depois de entrar/sair.
+- **Login** (`login.tsx` + `auth/login-formato.ts`): confere com as **mesmas regras do back**
+  (`loginBodySchema`, igual ao painel web) e mostra o erro embaixo do campo. Recusas do back usam a
+  mensagem dele: "E-mail ou senha incorretos." (401 `CREDENCIAIS_INVALIDAS`), "Seu acesso está
+  desativado. …" (403 `USUARIO_INATIVO`); validação do back (`body.email`, `body.senha`) volta para o
+  campo certo. Sem conexão e servidor fora mostram texto amigável, nunca técnico.
+- **Conta de profissional**: o app é do aluno (o painel faz o contrário). Quem entrar com conta de
+  profissional vê "Este app é do aluno. Profissionais acessam pelo painel do profissional."; a sessão
+  aberta é encerrada no back e nada fica no aparelho.
 - **Renovação**: `api` manda `Authorization: Bearer <accessToken>`. Ao receber 401, troca o
   refresh token por um par novo (uma vez só, mesmo com várias chamadas juntas) e repete a
-  requisição. Se o refresh falhar, a sessão é encerrada e o app volta para o login.
-- **Logout**: `signOut()` apaga os tokens do aparelho na hora (funciona sem internet) e avisa a API
-  para revogar o refresh token.
+  requisição. A troca é registrada no `_layout` (`setRefreshSession(refreshSession)`), como o
+  `main.tsx` do web, para o client não importar o auth (ciclo de import).
+- **Refresh recusado pelo back** (ex.: `SESSAO_EXPIRADA`, `SESSAO_INVALIDA`, `USUARIO_INATIVO`): a
+  sessão é encerrada, o app volta para o login com o aviso "Sua sessão expirou. Entre novamente para
+  continuar.". **Sem conexão ou servidor fora** não encerra a sessão: o aluno continua logado e a
+  tela mostra o erro de conexão.
+- **Logout** ("Sair" no início): `signOut()` apaga os tokens do aparelho na hora (funciona sem
+  internet) e avisa a API (`POST /auth/logout`) para revogar o refresh token; se o aviso falhar, a
+  sessão vence sozinha no servidor. Se o aparelho recebe push, antes ele é removido na API
+  (MB-NOT-01).
 
-Contrato usado (provisório até BE-AUT-01 / BE-AUT-03 entrarem no OpenAPI; só `auth/auth.ts` muda):
+**iOS e Android iguais**:
 
-| Rota                 | Corpo              | Resposta                        |
-| -------------------- | ------------------ | ------------------------------- |
-| `POST /auth/login`   | `{ email, senha }` | `{ accessToken, refreshToken }` |
-| `POST /auth/refresh` | `{ refreshToken }` | `{ accessToken, refreshToken }` |
-| `POST /auth/logout`  | `{ refreshToken }` | —                               |
+- Ao desinstalar, o Android apaga o Keystore, mas o iOS mantém o Keychain (o aluno reinstalaria já
+  logado). Por isso a sessão guarda uma marca (`instalacao.json`) na pasta de documentos, que os
+  dois apagam na desinstalação: sem a marca, é instalação nova e a sessão antiga é descartada. Na
+  primeira abertura depois desta versão, a marca ainda não existe e o aluno entra de novo uma vez.
+- Avisos e erros do login são lidos pelo VoiceOver e pelo TalkBack com
+  `AccessibilityInfo.announceForAccessibility` (o `accessibilityLiveRegion` só existe no Android).
+- Teclado de e-mail e preenchimento automático configurados para os dois (`textContentType` no iOS,
+  `autoComplete` no Android); a tela sobe com o teclado como nas demais.
+
+**Pendências fora do app**:
+
+- As rotas do aluno ainda identificam aluno e profissional por `EXPO_PUBLIC_ALUNO_ID` e
+  `X-Profissional-Id` (ver Anamnese, abaixo), até a API ler do token (BE-AUT-05).
+- Recuperação de senha depende do BE-AUT-04 (ainda a fazer).
+- `EXPO_PUBLIC_SKIP_LOGIN` (atalho de dev) continua valendo para ver as telas sem entrar.
+
+## Ativação pelo link de convite (MB-AUT-01)
+
+O link gerado no painel (`healthfitai://convite?token=…`) abre a tela `/convite`:
+
+1. **Valida o token**: `GET /auth/convites/:token`. Válido → mostra o nome e o e-mail que será o
+   login.
+2. **Cria a senha**: conferida com as mesmas regras do back (`senhaNova`): 8 a 128 caracteres, com
+   uma letra e um número. O erro aparece embaixo do campo.
+3. **Ativa**: `POST /auth/convites/ativar` já devolve a sessão. Os tokens vão para o armazenamento
+   seguro e o guard abre a área do aluno.
+
+**Mensagens**: convite inválido, expirado, cancelado ou já usado mostra a mensagem do back e "Ir para
+o login". Sem conexão ou servidor fora mostra texto amigável e "Tentar novamente"; ao ativar, o
+aviso aparece acima do botão, sem perder a senha digitada.
+
+**Já logado**: com sessão aberta, a tela de convite não abre (o app vai para o início). Para usar o
+convite, saia antes.
+
+**Endereço do link**: `CONVITE_URL_BASE` no `.env` da API (padrão `healthfitai://convite`).
+
+- **App instalado** (`npx expo run:ios` / `run:android` ou build): use o padrão.
+- **Expo Go**: ele não conhece `healthfitai://`. Use `exp://<IP do computador>:8081/--/convite` (o
+  mesmo IP que o Expo mostra no terminal), reinicie a API e gere um convite novo.
+
+Para testar sem mandar o link para o celular (vale para os dois formatos):
+
+```bash
+npx uri-scheme open "<link do convite>" --ios       # ou --android
+```
+
+**iOS e Android iguais**: o mesmo esquema de link nos dois; preenchimento de senha nova configurado
+para os dois (`textContentType` no iOS, `autoComplete` no Android); erros lidos pelo VoiceOver e pelo
+TalkBack; a tela sobe com o teclado como no login.
+
+**Pendência fora do app**: alguns apps de mensagem não deixam tocar em links que não começam com
+`https://`. Um link `https://` que abra o app (Universal Links / App Links) exige um domínio próprio.
+
+## Consentimento LGPD (MB-CON-01)
+
+Tela `/consentimento`. Abre sozinha depois do login, da ativação do convite ou ao abrir o app já
+logado, **só se faltar decidir algum termo**.
+
+1. **Conferir**: `GET /alunos/:alunoId/consentimentos` diz quais termos estão sem aceite em vigor.
+2. **Ler**: `GET /privacidade/termos` traz os textos e a versão. Saúde e fotos aparecem separados,
+   com o texto completo e um checkbox cada, **desmarcado**.
+3. **Decidir**: o aluno marca só o que aceita. Cada aceite é um `POST /alunos/:alunoId/consentimentos`
+   com a versão lida. Não marcar é recusar: nada é enviado.
+
+- **Versão nova**: a API deixa de considerar o aceite antigo e a tela volta a aparecer, com o aviso
+  de que o termo mudou. Se mudar enquanto o aluno lê (`TERMO_DESATUALIZADO`), os termos recarregam
+  desmarcados.
+- **Recusou**: a API só guarda aceites, então a versão recusada fica anotada no aparelho e a pergunta
+  não se repete. Sair sem tocar no botão não é decisão: pergunta de novo na próxima abertura.
+- **Menor de 18 anos**: a API recusa o aceite (`RESPONSAVEL_NECESSARIO`) e a tela mostra a mensagem
+  dela, de que a decisão é do responsável legal.
+- **Falha no meio**: o que já foi aceito sai da tela; só o resto fica para tentar de novo.
+- **Sem internet ao abrir**: o app segue normalmente e confere na próxima abertura.
+
+**iOS e Android iguais**: checkbox desenhado na tela (não o nativo); avisos lidos pelo VoiceOver e
+pelo TalkBack; arquivo na pasta de documentos, apagado na desinstalação nos dois.
+
+**Fora deste requisito**:
+
+- Bloquear as telas sem consentimento é do MB-CON-02; consultar e revogar, do MB-CON-03.
+- A API só informa que o aluno é menor quando ele tenta aceitar; por isso ele vê os termos antes. O
+  aceite pelo responsável é do LG-MEN-03, e pedir de novo aos 18 anos, do LG-MEN-10.
+- Exige login de verdade: com `EXPO_PUBLIC_SKIP_LOGIN` a tela não abre sozinha. O
+  `EXPO_PUBLIC_ALUNO_ID` precisa ser o do aluno logado; com outro id a API responde 404.
 
 ## Anamnese (MB-ANA-01 / MB-ANA-02)
 
@@ -233,7 +357,7 @@ Configure no `.env`:
 
 ```bash
 EXPO_PUBLIC_ALUNO_ID=<id do aluno>          # cadastre no painel web e copie o id da URL /alunos/<id>
-EXPO_PUBLIC_PROFISSIONAL_ID=                # vazio em dev = mesmo id padrão do painel web
+EXPO_PUBLIC_PROFISSIONAL_ID=                # só sem login: o "profissionalId" do cadastro/login do personal
 ```
 
 Sem `EXPO_PUBLIC_ALUNO_ID`, a tela mostra "Não encontramos seu cadastro neste aparelho". Quando o
@@ -428,6 +552,48 @@ mostram texto técnico.
   login (BE-AUT).
 - A lista traz até 100 treinos (máximo da API por página).
 
+## Notificações push (MB-NOT-01)
+
+Não tem tela própria: roda no `_layout` (`useNotificacoes`), só com sessão.
+
+- **Registro do token**: ao entrar e ao abrir o app já logado, pede a permissão (o sistema só mostra
+  a pergunta na primeira vez), obtém o token da Expo e registra em
+  `POST /alunos/:alunoId/dispositivos-push` (BE-NOT-02). O mesmo token não duplica.
+- **Toque na notificação**: abre `/feedbacks/:id` com o `feedbackId` que o back manda. Vale com o app
+  aberto, em segundo plano ou fechado. Sem sessão, o toque espera o aluno entrar. Notificação sem
+  `feedbackId` só abre o app.
+- **Sair**: remove o aparelho (`DELETE /alunos/:alunoId/dispositivos-push/:id`), para ele não receber
+  avisos de quem já saiu.
+
+**Erros**: permissão negada, sem internet ou recusa do back não travam o app nem mostram aviso (o
+detalhe vai para o console); o registro é tentado de novo na próxima abertura. Se o feedback da
+notificação não abrir, a tela dele mostra a mensagem do back (ex.: "Feedback não encontrado.") ou a
+amigável, com "Tentar novamente".
+
+**iOS e Android iguais**: a permissão é pedida no mesmo momento; com o app aberto, o aviso aparece no
+topo nos dois; o canal "Notificações" (só existe no Android) tem importância alta para o aviso
+aparecer e tocar som como no iOS.
+
+**Configurar (uma vez)**. Sem isto o app funciona normalmente, só não registra o aparelho:
+
+1. **Projeto do Expo**: em `apps/mobile`, `npx eas-cli init` (grava `extra.eas.projectId` no
+   `app.json`).
+2. **Android**: crie o app `com.healthfitai.app` no Firebase, salve o `google-services.json` em
+   `apps/mobile` e aponte `android.googleServicesFile` para ele no `app.json`. Envie a chave da conta
+   de serviço (FCM V1) com `npx eas-cli credentials`. Essa chave é segredo: não vai para o Git.
+3. **iOS**: exige conta paga do Apple Developer; a chave de push (APNs) é criada pelo
+   `npx eas-cli credentials`.
+4. **Build**: `npx expo run:ios` / `npx expo run:android`. O Expo Go não serve.
+
+Para testar o toque, envie pelo [painel de testes da Expo](https://expo.dev/notifications) com o token
+do aparelho (tabela `dispositivos_push`) e os dados `{ "feedbackId": "<id>" }`.
+
+**Pendências fora do app**:
+
+- Nenhum módulo da API chama o `enfileirarPush` ainda: a notificação automática depende da liberação
+  e do lembrete de feedback (BE-FBK-02 / BE-FBK-03).
+- Quem sai sem internet continua recebendo avisos neste aparelho até alguém entrar nele de novo.
+
 ## Erros de carregamento
 
 O aluno nunca vê tela branca nem mensagem técnica (o detalhe vai para o console):
@@ -456,6 +622,12 @@ O aluno nunca vê tela branca nem mensagem técnica (o detalhe vai para o consol
 - **Cores do tema**: vêm de `theme/tokens.ts` e são compiladas no app pelo NativeWind (não são
   baixadas), então não falham ao abrir. As cores dos gráficos são os mesmos tokens, passados
   direto ao SVG. O que carrega em tempo de execução são as fontes (abaixo).
+- **Convite**: `ErrorBoundary` próprio ("Não conseguimos abrir seu convite"; se não voltar, vai para o
+  login); falha ao validar → `ErrorScreen` com "Tentar novamente".
+- **Consentimento**: `ErrorBoundary` próprio ("Não conseguimos abrir os termos"); falha ao carregar →
+  `ErrorScreen` com "Tentar novamente"; falha ao aceitar aparece acima do botão, sem desmarcar.
+- **Login**: `ErrorBoundary` próprio ("Não conseguimos abrir a tela de entrada"; se não voltar,
+  reinicia o app); falha ao entrar aparece acima do botão "Entrar", sem perder o que foi digitado.
 - **Fontes do tema não carregam** → `ErrorScreen` "Não conseguimos abrir o app", e o botão
   reinicia o app.
 - `ErrorScreen` usa só a fonte do sistema e componentes nativos, para funcionar justamente quando o

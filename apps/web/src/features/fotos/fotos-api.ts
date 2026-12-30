@@ -35,7 +35,7 @@ export interface Galeria {
 /** Dias com fotos por página (máximo da API: 100). As datas do comparador saem desta lista. */
 export const DIAS_POR_PAGINA = 100;
 
-/** PROVISÓRIO até o login (FE-AUT-01): a API ainda pede o profissional neste header. */
+/** PROVISÓRIO até a autorização no back (BE-AUT-05): a API ainda pede o profissional neste header. */
 const header = (): { 'x-profissional-id': string } => ({
   'x-profissional-id': config.profissionalId,
 });

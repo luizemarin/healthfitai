@@ -1,4 +1,5 @@
 import Constants from 'expo-constants';
+import { Platform } from 'react-native';
 
 const API_PORT = 3333;
 
@@ -10,8 +11,13 @@ const PROFISSIONAL_ID_DEV = '00000000-0000-4000-8000-000000000001';
  * então usamos o IP que o Expo já usa para servir o app (ex.: "192.168.0.10:8081" → 192.168.0.10).
  */
 function devApiUrl(): string {
-  const host = Constants.expoConfig?.hostUri?.split(':')[0] ?? 'localhost';
-  return `http://${host}:${API_PORT}`;
+  const host = Constants.expoConfig?.hostUri?.split(':')[0];
+  const isLocal = !host || host === 'localhost' || host === '127.0.0.1';
+  // No emulador Android, "localhost" é o próprio emulador; o computador fica em 10.0.2.2.
+  if (isLocal && Platform.OS === 'android') {
+    return `http://10.0.2.2:${API_PORT}`;
+  }
+  return `http://${host ?? 'localhost'}:${API_PORT}`;
 }
 
 function resolveApiUrl(): string {

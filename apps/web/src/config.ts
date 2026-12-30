@@ -8,8 +8,8 @@ export const config = Object.freeze({
   apiUrl: import.meta.env.VITE_API_URL?.trim() || '/api',
 
   /**
-   * PROVISÓRIO até o login (FE-AUT-01): a API identifica o profissional pelo header
-   * X-Profissional-Id. Quando o login chegar, o id passa a vir do token e isto sai.
+   * PROVISÓRIO até a autorização no back (BE-AUT-05): a API identifica o profissional pelo header
+   * X-Profissional-Id. Quando o back ler o id do token (BE-AUT-05), isto sai.
    */
   // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing
   profissionalId: import.meta.env.VITE_PROFISSIONAL_ID?.trim() || PROFISSIONAL_ID_DEV,
